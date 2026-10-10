@@ -46,6 +46,7 @@ loc -g -d                            # include generated files and JSON/YAML/Mar
 loc -x evals,'*.sql'                 # leave out the evals folder and all SQL files
 loc --dirs=2 --top=5                 # per folder, two levels deep, and the 5 largest files
 loc --json                           # machine-readable output
+loc --tui                            # explore interactively
 loc --help                           # all options, explained
 ```
 
@@ -144,6 +145,49 @@ $ loc ~/projects/mytool --json --dirs --top=1
 }
 ```
 
+### Interactive mode
+
+`loc --tui [target]` opens a full-screen explorer for the same counts. Plain `loc` stays the quick check; the TUI is for digging in. Every other option (`-a`, `-g`, `-d`, `-x`) sets its starting state.
+
+```
+ loc  /home/user/projects/app                              426 files · 82,937 lines · 76,906 code
+ ██████████████████████████████████████████████████████████████████████████████████████████████████
+
+  1 Languages   2 Folders   3 Files    ./crates/                                         sort: code
+
+   Name              Share     Files     Lines      Code  Complexity  Languages
+ ──────────────────────────────────────────────────────────────────────────────────────────────────
+ ▸ app-core/        12.2%        30    10,000     9,403         970  ██████████ Rust 100.0%
+ ▸ app-cli/         11.6%        48     9,470     8,886         971  ██████████ Rust 100.0%
+ ▸ app-providers/    6.7%        16     5,472     5,170         595  ██████████ Rust 100.0%
+ ▸ app-tui/          4.3%         9     3,482     3,341         502  ██████████ Rust 100.0%
+ ▸ app-sandbox/      4.1%        14     3,354     3,142         308  ██████████ Rust 100.0%
+ ▸ app-server/       3.6%        10     2,953     2,778         254  ██████████ Rust 100.0%
+ ▸ app-config/       3.5%         9     2,957     2,723         265  ██████████ Rust 100.0%
+ ▸ app-web/          3.1%         9     2,513     2,360         230  ██████████ Rust 90.9% +2
+ ▸ app-store/        2.9%        19     2,429     2,238          21  ██████████ Rust 89.3% +1
+ ▸ app-delegate/     2.8%        14     2,284     2,185         223  ██████████ Rust 97.3% +1
+ ▸ app-node/         2.7%         9     2,274     2,113         193  ██████████ Rust 100.0%
+ ──────────────────────────────────────────────────────────────────────────────────────────────────
+ Tests  145 files · 16,947 lines of code · 22.0% of all code   │   Skipped  282 data and docs files…
+ a ignored files off   g generated off   d data & docs off   x exclude none
+ ? help  q quit  ↑↓ move  enter open  ⌫ back  tab view  s sort  / filter  a g d x toggle
+```
+
+| Key | Action |
+| --- | --- |
+| `1` `2` `3`, `tab` | Languages, Folders, Files |
+| `↑` `↓` `j` `k`, `pgup` `pgdn`, `home` `end` | Move |
+| `enter` `→` | Languages: show that language's files · Folders: open the folder |
+| `⌫` `←` `esc` | Folders: up one level · Files: clear the language and text filter |
+| `s` | Sort by code, lines, complexity or name |
+| `/` | Filter files by path while you type |
+| `a` `g` `d` | Toggle ignored files (recounts), generated files, data and docs languages |
+| `x` | Edit the exclude patterns |
+| `?` / `q` | Help / quit |
+
+Toggling `g`, `d` and `x` is instant because every counted file stays in memory; `a` recounts in the background. Columns drop away in narrow terminals, least useful first (Blanks, Comments, Lines, Files), so Code, Share and Complexity stay visible. With a remote target the clone lives until you quit.
+
 ## What gets counted
 
 - **Inside a git repo**, the file list comes from `git ls-files --cached --others --exclude-standard`: tracked files plus untracked files that `.gitignore` does not exclude. Files deleted from disk but still tracked are skipped.
@@ -180,7 +224,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 
 ## Configuration
 
-Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `-x PATTERNS` (leave files out), `--dirs[=N]`, `--top[=N]`, `--sort=KEY`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
+Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `-x PATTERNS` (leave files out), `--dirs[=N]`, `--top[=N]`, `--sort=KEY`, `--tui`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
 
 ## Development
 

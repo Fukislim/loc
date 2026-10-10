@@ -20,6 +20,7 @@ type folder struct {
 }
 
 type summary struct {
+	files            []fileCount
 	languages        map[string]stats
 	folders          map[string]folder
 	largest          []fileCount
@@ -44,6 +45,7 @@ func summarize(files []fileCount, opts options) summary {
 			s.skippedData++
 			continue
 		}
+		s.files = append(s.files, file)
 		language := s.languages[file.language]
 		language.add(file.stats)
 		s.languages[file.language] = language

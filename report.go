@@ -159,9 +159,19 @@ func (l layout) indent() string {
 }
 
 func writeNotes(b *strings.Builder, s summary) {
-	var notes [][2]string
+	list := notes(s)
+	if len(list) > 0 {
+		b.WriteString("\n")
+	}
+	for _, note := range list {
+		fmt.Fprintf(b, "%-8s %s\n", note[0], note[1])
+	}
+}
+
+func notes(s summary) [][2]string {
+	var list [][2]string
 	if s.total.code > 0 {
-		notes = append(notes, [2]string{"Tests", testsNote(s)})
+		list = append(list, [2]string{"Tests", testsNote(s)})
 	}
 	var skipped []string
 	if s.skippedGenerated > 0 {
@@ -174,14 +184,9 @@ func writeNotes(b *strings.Builder, s summary) {
 		skipped = append(skipped, quantity(s.skippedData, "data and docs file")+" (-d)")
 	}
 	if len(skipped) > 0 {
-		notes = append(notes, [2]string{"Skipped", strings.Join(skipped, " · ")})
+		list = append(list, [2]string{"Skipped", strings.Join(skipped, " · ")})
 	}
-	if len(notes) > 0 {
-		b.WriteString("\n")
-	}
-	for _, note := range notes {
-		fmt.Fprintf(b, "%-8s %s\n", note[0], note[1])
-	}
+	return list
 }
 
 func testsNote(s summary) string {

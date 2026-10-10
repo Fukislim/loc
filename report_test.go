@@ -1,10 +1,11 @@
 package main
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestBarCells(t *testing.T) {
@@ -46,8 +47,6 @@ func TestPercent(t *testing.T) {
 	}
 }
 
-var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
-
 func TestRenderWithColor(t *testing.T) {
 	files := []fileCount{
 		{path: "main.go", language: "Go", stats: stats{files: 1, lines: 4, code: 2, comments: 1, blanks: 1}},
@@ -73,7 +72,7 @@ func TestRenderWithColor(t *testing.T) {
 
 Tests    none found
 `
-	if plain := ansi.ReplaceAllString(got, ""); plain != want {
+	if plain := ansi.Strip(got); plain != want {
 		t.Errorf("visible output mismatch\ngot:\n%s\nwant:\n%s", plain, want)
 	}
 	bar := strings.SplitN(got, "\n", 2)[0]

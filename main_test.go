@@ -233,7 +233,7 @@ func TestRunHelp(t *testing.T) {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
 			help := stderr.String()
-			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "--sort=KEY", "NO_COLOR"} {
+			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "--sort=KEY", "--tui", "NO_COLOR"} {
 				if !strings.Contains(help, want) {
 					t.Errorf("help is missing %q:\n%s", want, help)
 				}
