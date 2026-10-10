@@ -1,0 +1,98 @@
+package main
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestBarCells(t *testing.T) {
+	tests := []struct {
+		name    string
+		amounts []int
+		width   int
+		want    []int
+	}{
+		{"exact split", []int{3, 1}, 8, []int{6, 2}},
+		{"remainders go to largest fractions", []int{1, 1, 1}, 10, []int{4, 3, 3}},
+		{"tiny share can round to zero", []int{1000, 1}, 10, []int{10, 0}},
+		{"nothing to draw", []int{0, 0}, 10, []int{0, 0}},
+		{"single language fills the bar", []int{7}, 5, []int{5}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := barCells(tt.amounts, tt.width); !slices.Equal(got, tt.want) {
+				t.Errorf("barCells(%v, %d) = %v, want %v", tt.amounts, tt.width, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPercent(t *testing.T) {
+	tests := []struct {
+		part, total int
+		want        string
+	}{
+		{3, 5, "60.0%"},
+		{1, 3, "33.3%"},
+		{5, 5, "100.0%"},
+		{0, 0, "0.0%"},
+	}
+	for _, tt := range tests {
+		if got := percent(tt.part, tt.total); got != tt.want {
+			t.Errorf("percent(%d, %d) = %q, want %q", tt.part, tt.total, got, tt.want)
+		}
+	}
+}
+
+var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+func TestRenderWithColor(t *testing.T) {
+	byLanguage := map[string]stats{
+		"Go":       {files: 2, lines: 5, code: 3, comments: 1, blanks: 1},
+		"Markdown": {files: 1, lines: 1, code: 1},
+		"Python":   {files: 1, lines: 2, code: 1, comments: 1},
+	}
+	var b strings.Builder
+	if err := render(&b, byLanguage, true); err != nil {
+		t.Fatal(err)
+	}
+	got := b.String()
+
+	want := strings.Repeat("█", 68) + `
+
+  Language   Share     Files     Lines      Code  Comments    Blanks
+────────────────────────────────────────────────────────────────────
+● Go         60.0%         2         5         3         1         1
+● Markdown   20.0%         1         1         1         0         0
+● Python     20.0%         1         2         1         1         0
+────────────────────────────────────────────────────────────────────
+  Total     100.0%         4         8         5         2         1
+`
+	if plain := ansi.ReplaceAllString(got, ""); plain != want {
+		t.Errorf("visible output mismatch\ngot:\n%s\nwant:\n%s", plain, want)
+	}
+	bar := strings.SplitN(got, "\n", 2)[0]
+	wantBar := paint("Go", strings.Repeat("█", 41)) + paint("Markdown", strings.Repeat("█", 14)) + paint("Python", strings.Repeat("█", 13))
+	if bar != wantBar {
+		t.Errorf("bar segments = %q, want %q", bar, wantBar)
+	}
+}
+
+func TestEveryLanguageHasAColor(t *testing.T) {
+	for _, lang := range languages {
+		if _, ok := colors[lang.name]; !ok {
+			t.Errorf("no color for %q", lang.name)
+		}
+	}
+}
+
+func TestPaint(t *testing.T) {
+	if got, want := paint("Go", "x"), "\x1b[38;2;0;173;216mx\x1b[0m"; got != want {
+		t.Errorf("paint(Go) = %q, want %q", got, want)
+	}
+	if got, want := paint("Unknown", "x"), "\x1b[38;2;139;148;158mx\x1b[0m"; got != want {
+		t.Errorf("paint(Unknown) = %q, want %q", got, want)
+	}
+}

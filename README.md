@@ -8,23 +8,27 @@ Run it in any folder to count what is on disk right now: committed, uncommitted 
 
 ```
 $ loc junegunn/fzf
-Language       Files     Lines      Code  Comments    Blanks
-────────────────────────────────────────────────────────────
-Go                90    33,953    28,547     2,671     2,735
-Ruby              12     8,608     7,281       464       863
-Markdown           9     6,163     5,144         6     1,013
-Vim script         1     1,321     1,073       117       131
-Shell              6     1,188       893       185       110
-YAML              14       595       498        21        76
-Zsh                2       679       476       149        54
-Fish               3       406       270        68        68
-Makefile           1       232       174        16        42
-PowerShell         1        65        60         0         5
-Dockerfile         1        22        18         2         2
-TOML               1        12        10         1         1
-────────────────────────────────────────────────────────────
-Total            141    53,244    44,444     3,700     5,100
+██████████████████████████████████████████████████████████████████████
+
+  Language     Share     Files     Lines      Code  Comments    Blanks
+──────────────────────────────────────────────────────────────────────
+● Go           64.2%        90    33,953    28,547     2,671     2,735
+● Ruby         16.4%        12     8,608     7,281       464       863
+● Markdown     11.6%         9     6,163     5,144         6     1,013
+● Vim script    2.4%         1     1,321     1,073       117       131
+● Shell         2.0%         6     1,188       893       185       110
+● YAML          1.1%        14       595       498        21        76
+● Zsh           1.1%         2       679       476       149        54
+● Fish          0.6%         3       406       270        68        68
+● Makefile      0.4%         1       232       174        16        42
+● PowerShell    0.1%         1        65        60         0         5
+● Dockerfile    0.0%         1        22        18         2         2
+● TOML          0.0%         1        12        10         1         1
+──────────────────────────────────────────────────────────────────────
+  Total       100.0%       141    53,244    44,444     3,700     5,100
 ```
+
+In a terminal the bar on top is a stacked chart in GitHub's language colors, like the language bar on a GitHub repo page; each `●` shows the matching color. **Share** is each language's part of all lines of code.
 
 The Go standard library (8,000 files, 3 million lines) takes about half a second on an Apple Silicon Mac.
 
@@ -39,6 +43,8 @@ loc git@github.com:owner/repo.git    # any git URL, including SSH host aliases
 ```
 
 Rows are sorted by lines of code. Numbers use thousands separators.
+
+The colored bar and dots only appear when output goes to a terminal. When piped to a file or another program, or when `NO_COLOR` is set, `loc` prints the plain table with the Share column. A language with a very small share can get no bar cell at all, just like on GitHub; its percentage is still in the table.
 
 ## What gets counted
 
@@ -68,7 +74,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 
 ## Configuration
 
-None. `loc` has no flags besides `-h`. Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
+No flags besides `-h`. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
 
 ## Development
 

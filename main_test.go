@@ -50,13 +50,13 @@ var sampleFiles = map[string]string{
 	"ignored/big.go": "package big\nvar a = 1\nvar b = 2\n",
 }
 
-const sampleTable = `Language     Files     Lines      Code  Comments    Blanks
-──────────────────────────────────────────────────────────
-Go               2         5         3         1         1
-Markdown         1         1         1         0         0
-Python           1         2         1         1         0
-──────────────────────────────────────────────────────────
-Total            4         8         5         2         1
+const sampleTable = `Language   Share     Files     Lines      Code  Comments    Blanks
+──────────────────────────────────────────────────────────────────
+Go         60.0%         2         5         3         1         1
+Markdown   20.0%         1         1         1         0         0
+Python     20.0%         1         2         1         1         0
+──────────────────────────────────────────────────────────────────
+Total     100.0%         4         8         5         2         1
 `
 
 func TestRunGitRepoRespectsGitignore(t *testing.T) {
@@ -130,7 +130,7 @@ func TestRunClonesRemoteRepository(t *testing.T) {
 
 func TestRunEmptyDirectory(t *testing.T) {
 	got := runLoc(t, t.TempDir())
-	if !strings.HasSuffix(got, "Total            0         0         0         0         0\n") {
+	if !strings.HasSuffix(got, "Total       0.0%         0         0         0         0         0\n") {
 		t.Errorf("unexpected output:\n%s", got)
 	}
 }

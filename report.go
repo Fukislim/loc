@@ -8,43 +8,115 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
-func render(w io.Writer, byLanguage map[string]stats) error {
+const shareWidth = len("100.0%")
+
+type layout struct {
+	marker    int
+	nameWidth int
+	numWidth  int
+	totalCode int
+}
+
+func (l layout) width() int {
+	return l.marker + l.nameWidth + 2 + shareWidth + 5*(l.numWidth+2)
+}
+
+func render(w io.Writer, byLanguage map[string]stats, color bool) error {
 	names := slices.SortedFunc(maps.Keys(byLanguage), func(a, b string) int {
 		return cmp.Or(cmp.Compare(byLanguage[b].code, byLanguage[a].code), strings.Compare(a, b))
 	})
 	var total stats
-	nameWidth := len("Language")
+	l := layout{nameWidth: len("Language")}
 	for _, name := range names {
 		total.add(byLanguage[name])
-		nameWidth = max(nameWidth, len(name))
+		l.nameWidth = max(l.nameWidth, len(name))
 	}
-	numWidth := max(len("Comments"), len(group(total.lines)))
-	rule := strings.Repeat("─", nameWidth+5*(numWidth+2))
+	l.numWidth = max(len("Comments"), len(group(total.lines)))
+	l.totalCode = total.code
+	if color {
+		l.marker = utf8.RuneCountInString("● ")
+	}
+	rule := strings.Repeat("─", l.width()) + "\n"
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "%-*s", nameWidth, "Language")
+	if color && total.code > 0 {
+		writeBar(&b, names, byLanguage, l.width())
+	}
+	b.WriteString(strings.Repeat(" ", l.marker))
+	fmt.Fprintf(&b, "%-*s  %*s", l.nameWidth, "Language", shareWidth, "Share")
 	for _, header := range []string{"Files", "Lines", "Code", "Comments", "Blanks"} {
-		fmt.Fprintf(&b, "  %*s", numWidth, header)
+		fmt.Fprintf(&b, "  %*s", l.numWidth, header)
 	}
-	fmt.Fprintf(&b, "\n%s\n", rule)
+	b.WriteString("\n" + rule)
 	for _, name := range names {
-		writeRow(&b, name, byLanguage[name], nameWidth, numWidth)
+		if color {
+			b.WriteString(paint(name, "●") + " ")
+		}
+		l.writeRow(&b, name, byLanguage[name])
 	}
-	fmt.Fprintf(&b, "%s\n", rule)
-	writeRow(&b, "Total", total, nameWidth, numWidth)
+	b.WriteString(rule + strings.Repeat(" ", l.marker))
+	l.writeRow(&b, "Total", total)
 
 	_, err := io.WriteString(w, b.String())
 	return err
 }
 
-func writeRow(b *strings.Builder, name string, s stats, nameWidth, numWidth int) {
-	fmt.Fprintf(b, "%-*s", nameWidth, name)
+func (l layout) writeRow(b *strings.Builder, name string, s stats) {
+	fmt.Fprintf(b, "%-*s  %*s", l.nameWidth, name, shareWidth, percent(s.code, l.totalCode))
 	for _, n := range []int{s.files, s.lines, s.code, s.comments, s.blanks} {
-		fmt.Fprintf(b, "  %*s", numWidth, group(n))
+		fmt.Fprintf(b, "  %*s", l.numWidth, group(n))
 	}
 	b.WriteString("\n")
+}
+
+func writeBar(b *strings.Builder, names []string, byLanguage map[string]stats, width int) {
+	codes := make([]int, len(names))
+	for i, name := range names {
+		codes[i] = byLanguage[name].code
+	}
+	for i, cells := range barCells(codes, width) {
+		if cells > 0 {
+			b.WriteString(paint(names[i], strings.Repeat("█", cells)))
+		}
+	}
+	b.WriteString("\n\n")
+}
+
+func barCells(amounts []int, width int) []int {
+	total := 0
+	for _, amount := range amounts {
+		total += amount
+	}
+	cells := make([]int, len(amounts))
+	if total == 0 {
+		return cells
+	}
+	remainders := make([]int, len(amounts))
+	left := width
+	for i, amount := range amounts {
+		cells[i] = amount * width / total
+		remainders[i] = amount * width % total
+		left -= cells[i]
+	}
+	order := make([]int, len(amounts))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(remainders[b], remainders[a]) })
+	for _, i := range order[:left] {
+		cells[i]++
+	}
+	return cells
+}
+
+func percent(part, total int) string {
+	if total == 0 {
+		return "0.0%"
+	}
+	return strconv.FormatFloat(float64(part)*100/float64(total), 'f', 1, 64) + "%"
 }
 
 func group(n int) string {
