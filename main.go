@@ -130,17 +130,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	root, paths, err := listFiles(dir, opts.all)
+	files, excluded, err := collect(dir, opts.all, opts.exclude)
 	if err != nil {
 		return err
-	}
-	paths, excluded := withoutExcluded(paths, opts.exclude)
-	files, err := countFiles(root, paths)
-	if err != nil {
-		return err
-	}
-	if !opts.generated {
-		markLinguistGenerated(files, linguistMarked(root, paths))
 	}
 	s := summarize(files, opts)
 	s.skippedExcluded = excluded
@@ -148,6 +140,20 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return renderJSON(stdout, target, s)
 	}
 	return render(stdout, s, isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
+}
+
+func collect(dir string, all bool, exclude []string) (files []fileCount, excluded int, err error) {
+	root, paths, err := listFiles(dir, all)
+	if err != nil {
+		return nil, 0, err
+	}
+	paths, excluded = withoutExcluded(paths, exclude)
+	files, err = countFiles(root, paths)
+	if err != nil {
+		return nil, 0, err
+	}
+	markLinguistGenerated(files, linguistMarked(root, paths))
+	return files, excluded, nil
 }
 
 func markLinguistGenerated(files []fileCount, marked map[string]bool) {
