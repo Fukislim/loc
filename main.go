@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-const usage = `Usage: loc [target]
+const usage = `Usage: loc [-a] [target]
 
 Count lines of code, comments and blanks per language.
 
@@ -16,6 +16,17 @@ target is one of:
   a directory or file    loc ~/projects/app   (default: .)
   a GitHub repo          loc junegunn/fzf
   any git URL            loc git@github.com:owner/repo.git
+
+Inside a git repo, files excluded by .gitignore are skipped.
+Outside a git repo, hidden files and folders are skipped.
+
+Options:
+  -a, --all    count every file on disk: ignore .gitignore and include
+               hidden files and folders (only .git itself is skipped)
+  -h, --help   show this help
+
+In a terminal, a colored bar shows each language's share.
+Set NO_COLOR=1 to turn colors off.
 `
 
 func main() {
@@ -26,30 +37,19 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
-	flags := flag.NewFlagSet("loc", flag.ContinueOnError)
-	flags.SetOutput(stderr)
-	flags.Usage = func() { fmt.Fprint(stderr, usage) }
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
+	target, all, err := parseArgs(args, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
+	if err != nil {
 		return err
-	}
-	if flags.NArg() > 1 {
-		flags.Usage()
-		return errors.New("expected at most one target")
-	}
-
-	target := "."
-	if flags.NArg() == 1 {
-		target = flags.Arg(0)
 	}
 	dir, cleanup, err := resolve(target)
 	defer cleanup()
 	if err != nil {
 		return err
 	}
-	paths, err := listFiles(dir)
+	paths, err := listFiles(dir, all)
 	if err != nil {
 		return err
 	}
@@ -58,6 +58,34 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	return render(stdout, byLanguage, isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
+}
+
+func parseArgs(args []string, stderr io.Writer) (target string, all bool, err error) {
+	flags := flag.NewFlagSet("loc", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { fmt.Fprint(stderr, usage) }
+	flags.BoolVar(&all, "a", false, "")
+	flags.BoolVar(&all, "all", false, "")
+
+	var targets []string
+	for {
+		if err := flags.Parse(args); err != nil {
+			return "", false, err
+		}
+		if flags.NArg() == 0 {
+			break
+		}
+		targets = append(targets, flags.Arg(0))
+		args = flags.Args()[1:]
+	}
+	switch len(targets) {
+	case 0:
+		return ".", all, nil
+	case 1:
+		return targets[0], all, nil
+	}
+	flags.Usage()
+	return "", false, errors.New("expected at most one target")
 }
 
 func isTerminal(w io.Writer) bool {

@@ -46,14 +46,24 @@ func resolve(target string) (dir string, cleanup func(), err error) {
 	return dir, cleanup, nil
 }
 
-func listFiles(root string) ([]string, error) {
-	if ignoredByGit(root) {
-		return walkFiles(root)
+func listFiles(root string, all bool) ([]string, error) {
+	if all {
+		return walkFiles(root, isGitDir)
 	}
-	if files, err := gitFiles(root); err == nil {
-		return files, nil
+	if !ignoredByGit(root) {
+		if files, err := gitFiles(root); err == nil {
+			return files, nil
+		}
 	}
-	return walkFiles(root)
+	return walkFiles(root, isHidden)
+}
+
+func isHidden(name string) bool {
+	return strings.HasPrefix(name, ".")
+}
+
+func isGitDir(name string) bool {
+	return name == ".git"
 }
 
 func ignoredByGit(root string) bool {
@@ -74,17 +84,17 @@ func gitFiles(root string) ([]string, error) {
 	return files, nil
 }
 
-func walkFiles(root string) ([]string, error) {
+func walkFiles(root string, skip func(name string) bool) ([]string, error) {
 	var files []string
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		hidden := path != root && strings.HasPrefix(entry.Name(), ".")
+		skipped := path != root && skip(entry.Name())
 		switch {
-		case hidden && entry.IsDir():
+		case skipped && entry.IsDir():
 			return filepath.SkipDir
-		case !hidden && entry.Type().IsRegular():
+		case !skipped && entry.Type().IsRegular():
 			files = append(files, path)
 		}
 		return nil

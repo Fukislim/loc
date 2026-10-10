@@ -155,3 +155,52 @@ func TestRunErrors(t *testing.T) {
 		})
 	}
 }
+
+const allFilesTable = `Language   Share     Files     Lines      Code  Comments    Blanks
+──────────────────────────────────────────────────────────────────
+Go         77.8%         4         9         7         1         1
+Markdown   11.1%         1         1         1         0         0
+Python     11.1%         1         2         1         1         0
+──────────────────────────────────────────────────────────────────
+Total     100.0%         6        12         9         2         1
+`
+
+func TestRunAllCountsIgnoredAndHiddenFiles(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n"})
+	git(t, dir, "init", "-q")
+	writeFiles(t, dir, map[string]string{".git/stray.go": "package stray\n"})
+
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{"short flag", []string{"-a", dir}},
+		{"long flag", []string{"--all", dir}},
+		{"flag after target", []string{dir, "-a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := runLoc(t, tt.args...); got != allFilesTable {
+				t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, allFilesTable)
+			}
+		})
+	}
+}
+
+func TestRunHelp(t *testing.T) {
+	for _, arg := range []string{"-h", "--help"} {
+		t.Run(arg, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			if err := run([]string{arg}, &stdout, &stderr); err != nil {
+				t.Fatalf("run(%s): %v", arg, err)
+			}
+			for _, want := range []string{"Usage: loc [-a] [target]", "-a, --all", ".gitignore", "NO_COLOR"} {
+				if !strings.Contains(stderr.String(), want) {
+					t.Errorf("help is missing %q:\n%s", want, stderr.String())
+				}
+			}
+		})
+	}
+}
