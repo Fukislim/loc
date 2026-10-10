@@ -70,6 +70,8 @@ func TestRenderWithColor(t *testing.T) {
 ● Python     20.0%         1         2         1         1         0
 ────────────────────────────────────────────────────────────────────
   Total     100.0%         4         8         5         2         1
+
+Tests    none found
 `
 	if plain := ansi.ReplaceAllString(got, ""); plain != want {
 		t.Errorf("visible output mismatch\ngot:\n%s\nwant:\n%s", plain, want)

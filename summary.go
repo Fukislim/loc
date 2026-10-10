@@ -5,6 +5,7 @@ import "slices"
 type summary struct {
 	languages        map[string]stats
 	total            stats
+	tests            stats
 	skippedGenerated int
 	skippedData      int
 }
@@ -24,6 +25,9 @@ func summarize(files []fileCount, opts options) summary {
 		language.add(file.stats)
 		s.languages[file.language] = language
 		s.total.add(file.stats)
+		if isTestFile(file.path) {
+			s.tests.add(file.stats)
+		}
 	}
 	return s
 }

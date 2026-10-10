@@ -73,6 +73,10 @@ func (l layout) writeRow(b *strings.Builder, name string, s stats) {
 }
 
 func writeNotes(b *strings.Builder, s summary) {
+	var notes [][2]string
+	if s.total.code > 0 {
+		notes = append(notes, [2]string{"Tests", testsNote(s)})
+	}
 	var skipped []string
 	if s.skippedGenerated > 0 {
 		skipped = append(skipped, quantity(s.skippedGenerated, "generated file")+" (-g)")
@@ -81,8 +85,22 @@ func writeNotes(b *strings.Builder, s summary) {
 		skipped = append(skipped, quantity(s.skippedData, "data and docs file")+" (-d)")
 	}
 	if len(skipped) > 0 {
-		fmt.Fprintf(b, "\nSkipped %s.\n", strings.Join(skipped, ", "))
+		notes = append(notes, [2]string{"Skipped", strings.Join(skipped, " · ")})
 	}
+	if len(notes) > 0 {
+		b.WriteString("\n")
+	}
+	for _, note := range notes {
+		fmt.Fprintf(b, "%-8s %s\n", note[0], note[1])
+	}
+}
+
+func testsNote(s summary) string {
+	if s.tests.files == 0 {
+		return "none found"
+	}
+	return fmt.Sprintf("%s · %s of code · %s of all code",
+		quantity(s.tests.files, "file"), quantity(s.tests.code, "line"), percent(s.tests.code, s.total.code))
 }
 
 func quantity(n int, noun string) string {

@@ -59,6 +59,10 @@ The colored bar and dots only appear when output goes to a terminal. When piped 
 - **Data and docs languages are skipped** unless you pass `-d` / `--data`: JSON, YAML, TOML, XML and Markdown. Like GitHub's language bar, the default shows programming and markup languages only, so shares reflect code. The note under the table says how many files were left out.
 - Only files with a recognised language are counted, by extension or by name (`Makefile`, `Dockerfile`, `CMakeLists.txt`, …). Binary files, symlinks and submodules are skipped. See [`languages.go`](languages.go) for the list.
 
+### Tests
+
+The `Tests` line under the table shows how much of the counted code lives in test files. A file is a test file when it sits in a folder named `test`, `tests`, `__tests__`, `spec`, `specs`, `testdata` or `e2e`, or when its name follows a common convention: `*_test.go`, `test_*.py`, `conftest.py`, `*.test.ts`, `*.spec.js`, `*_spec.rb`, `FooTest.java`, `FooTests.swift`, and similar. Tests inside regular source files, such as Rust's `#[cfg(test)] mod tests`, count as regular code.
+
 ### How lines are classified
 
 | Kind     | Rule                                                                 |
