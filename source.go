@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -26,6 +27,9 @@ func resolve(target string) (dir string, cleanup func(), err error) {
 	noop := func() {}
 	if _, err := os.Stat(target); err == nil {
 		return target, noop, nil
+	}
+	if _, err := strconv.Atoi(target); err == nil {
+		return "", noop, fmt.Errorf("%s: no such file or directory; to pass a number, write --top=%s or --dirs=%s", target, target, target)
 	}
 	url, ok := remoteURL(target)
 	if !ok {

@@ -9,34 +9,50 @@ import (
 	"strconv"
 )
 
-const usage = `Usage: loc [-a] [-g] [-d] [--dirs[=N]] [target]
+const usage = `loc counts lines of code, comments and blanks per language.
 
-Count lines of code, comments and blanks per language.
+Usage:
+  loc [options] [target]
 
-target is one of:
-  a directory or file    loc ~/projects/app   (default: .)
-  a GitHub repo          loc junegunn/fzf
-  any git URL            loc git@github.com:owner/repo.git
-
-Inside a git repo, files excluded by .gitignore are skipped.
-Outside a git repo, hidden files and folders are skipped.
+Target (default: the current folder):
+  ~/projects/app                    a folder, counted offline as it is on disk
+  main.go                         a single file
+  junegunn/fzf                    a GitHub repo, cloned to a temporary folder
+  git@github.com:owner/repo.git   any git URL, including SSH host aliases
 
 Options:
-  -a, --all    count every file on disk: ignore .gitignore and include
-               hidden files and folders (only .git itself is skipped)
-  -g, --generated
-               also count generated and vendored files: lockfiles,
-               minified code, files whose header says "Code generated",
-               "DO NOT EDIT" or "@generated", and files marked
-               linguist-generated or linguist-vendored in .gitattributes
-  -d, --data   also count data and docs languages: JSON, YAML, TOML,
-               XML and Markdown (left out by default, like on GitHub)
-  --dirs[=N]   add a table per folder, N levels deep (default 1), with
-               each folder's main language and language mix
-  -h, --help   show this help
+  -a, --all         Count every file on disk: ignore .gitignore and include
+                    hidden files and folders. Only .git itself is skipped.
+  -g, --generated   Count generated and vendored files too: lockfiles,
+                    minified code, files whose first lines say "Code
+                    generated", "DO NOT EDIT" or "@generated", and files
+                    marked linguist-generated or linguist-vendored in
+                    .gitattributes.
+  -d, --data        Count data and docs languages too: JSON, YAML, TOML,
+                    XML and Markdown. Left out by default, like on GitHub.
+      --dirs[=N]    Add a table per folder, N levels deep (default 1), with
+                    each folder's main language and language mix.
+      --top[=N]     Add the N largest files by lines of code (default 10).
+  -h, --help        Show this help.
 
-In a terminal, a colored bar shows each language's share.
-Set NO_COLOR=1 to turn colors off.
+Options can go before or after the target. Use = for values: --top=5.
+
+What is counted:
+  In a git repo: tracked files plus untracked files that .gitignore does
+  not exclude, so uncommitted work counts. Outside a git repo: every file
+  except hidden files and folders.
+
+Output:
+  A table per language with its share of all code, a Tests line with how
+  much code lives in test files, and a note on what was skipped. In a
+  terminal a colored bar shows the language mix. Colors are off when the
+  output is piped or NO_COLOR is set.
+
+Examples:
+  loc                       this folder
+  loc -a ~/projects/webapp     include node_modules, .venv and other ignored files
+  loc --dirs=2 --top=5      which folders and files are biggest
+  loc junegunn/fzf -d       a GitHub repo, including Markdown and config files
 `
 
 func main() {
@@ -51,6 +67,7 @@ type options struct {
 	generated bool
 	data      bool
 	dirs      int
+	top       int
 }
 
 type levelFlag struct {
@@ -129,6 +146,7 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 		flags.BoolVar(&opts.data, name, false, "")
 	}
 	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
+	flags.Var(levelFlag{&opts.top, 10}, "top", "")
 
 	var targets []string
 	for {

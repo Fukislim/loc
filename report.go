@@ -57,6 +57,10 @@ func render(w io.Writer, s summary, color bool) error {
 		b.WriteString("\n")
 		l.writeFolders(&b, s)
 	}
+	if len(s.largest) > 0 {
+		b.WriteString("\n")
+		l.writeLargest(&b, s.largest)
+	}
 	writeNotes(&b, s)
 	_, err := io.WriteString(w, b.String())
 	return err
@@ -87,6 +91,28 @@ func (l layout) writeFolders(b *strings.Builder, s summary) {
 	b.WriteString(rule)
 	for i, name := range names {
 		l.writeStats(b, l.indent(), name, s.folders[name].stats, mixes[i])
+	}
+	b.WriteString(rule)
+}
+
+func (l layout) writeLargest(b *strings.Builder, files []fileCount) {
+	pathWidth, languageWidth := len("File"), len("Language")
+	for _, file := range files {
+		pathWidth = max(pathWidth, len(file.path))
+		languageWidth = max(languageWidth, len(file.language))
+	}
+	rule := strings.Repeat("─", l.marker+pathWidth+2+languageWidth+4*(l.numWidth+2)) + "\n"
+	row := func(prefix, path, language string, numbers ...string) {
+		fmt.Fprintf(b, "%s%-*s  %-*s", prefix, pathWidth, path, languageWidth, language)
+		for _, n := range numbers {
+			fmt.Fprintf(b, "  %*s", l.numWidth, n)
+		}
+		b.WriteString("\n")
+	}
+	row(l.indent(), "File", "Language", "Lines", "Code", "Comments", "Blanks")
+	b.WriteString(rule)
+	for _, file := range files {
+		row(l.dot(file.language), file.path, file.language, group(file.lines), group(file.code), group(file.comments), group(file.blanks))
 	}
 	b.WriteString(rule)
 }

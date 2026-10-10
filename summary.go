@@ -16,6 +16,7 @@ type folder struct {
 type summary struct {
 	languages        map[string]stats
 	folders          map[string]folder
+	largest          []fileCount
 	total            stats
 	tests            stats
 	skippedGenerated int
@@ -46,7 +47,14 @@ func summarize(files []fileCount, opts options) summary {
 		if s.folders != nil {
 			s.addToFolder(folderOf(file.path, opts.dirs), file)
 		}
+		if opts.top > 0 {
+			s.largest = append(s.largest, file)
+		}
 	}
+	slices.SortFunc(s.largest, func(a, b fileCount) int {
+		return cmp.Or(cmp.Compare(b.code, a.code), strings.Compare(a.path, b.path))
+	})
+	s.largest = s.largest[:min(opts.top, len(s.largest))]
 	return s
 }
 

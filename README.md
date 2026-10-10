@@ -67,6 +67,23 @@ evals/tb/                   5.6%        57     5,538     4,299       263       9
 
 The last column shows the folder's main language, its share of that folder, and how many other languages it contains. In a terminal a small colored bar in front shows the full language mix.
 
+### Largest files
+
+`--top` lists the 10 largest files by lines of code; `--top=25` lists 25. Combine it with `--dirs` to see where the code lives:
+
+```
+$ loc ~/projects/app --top=3
+...
+File                                     Language     Lines      Code  Comments    Blanks
+─────────────────────────────────────────────────────────────────────────────────────────
+packs/app-pack-demo/src/tools.rs     Rust         1,227     1,159         0        68
+crates/app-core/tests/it/agent_loop.rs  Rust         1,143     1,074         0        69
+crates/app-core/src/agent.rs            Rust         1,065     1,014         0        51
+─────────────────────────────────────────────────────────────────────────────────────────
+```
+
+Values need `=`: write `--top=5`, not `--top 5`.
+
 ## What gets counted
 
 - **Inside a git repo**, the file list comes from `git ls-files --cached --others --exclude-standard`: tracked files plus untracked files that `.gitignore` does not exclude. Files deleted from disk but still tracked are skipped.
@@ -102,7 +119,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 
 ## Configuration
 
-Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `-h`. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
+Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `--dirs[=N]`, `--top[=N]`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
 
 ## Development
 

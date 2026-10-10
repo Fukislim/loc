@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func writeFiles(t *testing.T, root string, files map[string]string) {
@@ -174,6 +175,8 @@ func TestRunErrors(t *testing.T) {
 		{"unknown flag", []string{"-x"}, "flag provided but not defined"},
 		{"zero folder depth", []string{"--dirs=0"}, "want a positive number"},
 		{"folder depth not a number", []string{"--dirs=deep"}, "want a positive number"},
+		{"negative top", []string{"--top=-1"}, "want a positive number"},
+		{"number after flag without =", []string{"--top", "5"}, "write --top=5"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -228,9 +231,15 @@ func TestRunHelp(t *testing.T) {
 			if err := run([]string{arg}, &stdout, &stderr); err != nil {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
-			for _, want := range []string{"Usage: loc [-a] [-g] [-d] [--dirs[=N]] [target]", "-a, --all", ".gitignore", "NO_COLOR"} {
-				if !strings.Contains(stderr.String(), want) {
-					t.Errorf("help is missing %q:\n%s", want, stderr.String())
+			help := stderr.String()
+			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "--dirs[=N]", "--top[=N]", "NO_COLOR"} {
+				if !strings.Contains(help, want) {
+					t.Errorf("help is missing %q:\n%s", want, help)
+				}
+			}
+			for line := range strings.Lines(help) {
+				if width := utf8.RuneCountInString(strings.TrimSuffix(line, "\n")); width > 79 {
+					t.Errorf("help line is %d columns, want at most 79: %q", width, line)
 				}
 			}
 		})
@@ -295,5 +304,28 @@ func TestRunDirs(t *testing.T) {
 	}
 	if got := runLoc(t, dir); strings.Contains(got, "Folder") {
 		t.Errorf("folder table shown without --dirs:\n%s", got)
+	}
+}
+
+const sampleLargest = `
+File              Language     Lines      Code  Comments    Blanks
+──────────────────────────────────────────────────────────────────
+lib/util_test.go  Go               3         2         0         1
+main.go           Go               4         2         1         1
+──────────────────────────────────────────────────────────────────
+`
+
+func TestRunTop(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n"})
+	git(t, dir, "init", "-q")
+
+	if got := runLoc(t, "--top=2", dir); !strings.Contains(got, sampleLargest) {
+		t.Errorf("missing largest files table\ngot:\n%s\nwant it to contain:\n%s", got, sampleLargest)
+	}
+	got := runLoc(t, "--top", dir)
+	if rows := strings.Count(got, "  Go  ") + strings.Count(got, "  Python  "); rows != 4 {
+		t.Errorf("--top lists %d files, want all 4 counted files (default limit 10):\n%s", rows, got)
 	}
 }
