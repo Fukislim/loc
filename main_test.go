@@ -1,0 +1,157 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeFiles(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func runLoc(t *testing.T, args ...string) string {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if err := run(args, &stdout, &stderr); err != nil {
+		t.Fatalf("run(%v): %v\n%s", args, err, stderr.String())
+	}
+	return stdout.String()
+}
+
+var sampleFiles = map[string]string{
+	"main.go":        "package main\n\n// entry\nfunc main() {}\n",
+	"lib/util.go":    "package lib\n",
+	"script.py":      "# hi\nprint(1)\n",
+	"README.md":      "# Title\n",
+	"LICENSE":        "MIT\n",
+	"logo.go":        "\x00\x01binary",
+	".hidden/x.go":   "package x\n",
+	"ignored/big.go": "package big\nvar a = 1\nvar b = 2\n",
+}
+
+const sampleTable = `Language     Files     Lines      Code  Comments    Blanks
+──────────────────────────────────────────────────────────
+Go               2         5         3         1         1
+Markdown         1         1         1         0         0
+Python           1         2         1         1         0
+──────────────────────────────────────────────────────────
+Total            4         8         5         2         1
+`
+
+func TestRunGitRepoRespectsGitignore(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n"})
+	git(t, dir, "init", "-q")
+
+	if got := runLoc(t, dir); got != sampleTable {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+}
+
+func TestRunWithoutTargetCountsUncommittedWorkInCurrentFolder(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n", "lib/util.go": sampleFiles["lib/util.go"]})
+	git(t, dir, "init", "-q")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "init")
+	writeFiles(t, dir, sampleFiles)
+	t.Chdir(dir)
+
+	if got := runLoc(t); got != sampleTable {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+}
+
+func TestRunFolderIgnoredByEnclosingRepo(t *testing.T) {
+	outer := t.TempDir()
+	writeFiles(t, outer, map[string]string{".gitignore": "vendored/\n"})
+	git(t, outer, "init", "-q")
+	inner := filepath.Join(outer, "vendored")
+	writeFiles(t, inner, sampleFiles)
+	writeFiles(t, inner, map[string]string{".gitignore": "ignored/\n"})
+	if err := os.RemoveAll(filepath.Join(inner, "ignored")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runLoc(t, inner); got != sampleTable {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+}
+
+func TestRunPlainDirectorySkipsHiddenEntries(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{}
+	for name, content := range sampleFiles {
+		if !strings.HasPrefix(name, "ignored/") {
+			files[name] = content
+		}
+	}
+	writeFiles(t, dir, files)
+
+	if got := runLoc(t, dir); got != sampleTable {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+}
+
+func TestRunClonesRemoteRepository(t *testing.T) {
+	origin := t.TempDir()
+	writeFiles(t, origin, sampleFiles)
+	writeFiles(t, origin, map[string]string{".gitignore": "ignored/\n.hidden/\n"})
+	git(t, origin, "init", "-q")
+	git(t, origin, "add", ".")
+	git(t, origin, "commit", "-q", "-m", "init")
+
+	if got := runLoc(t, "file://"+origin); got != sampleTable {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+}
+
+func TestRunEmptyDirectory(t *testing.T) {
+	got := runLoc(t, t.TempDir())
+	if !strings.HasSuffix(got, "Total            0         0         0         0         0\n") {
+		t.Errorf("unexpected output:\n%s", got)
+	}
+}
+
+func TestRunErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing local path", []string{"does-not-exist"}, "no such file or directory"},
+		{"too many targets", []string{"a", "b"}, "at most one target"},
+		{"unknown flag", []string{"-x"}, "flag provided but not defined"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			err := run(tt.args, &stdout, &stderr)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("run(%v) error = %v, want containing %q", tt.args, err, tt.want)
+			}
+		})
+	}
+}
