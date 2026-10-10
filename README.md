@@ -4,7 +4,7 @@
 
 Count lines of code, comments and blanks per language — fast, local and offline.
 
-Run it in any folder to count what is on disk right now: committed, uncommitted and untracked files alike, nothing needs to be pushed. Point it at a GitHub repo and it makes a shallow clone into a temporary folder, counts it, and removes the clone.
+Run it in any folder to count what is on disk right now: committed, uncommitted and untracked files alike, nothing needs to be pushed. Point it at a GitHub repo, optionally with `@branch` or `@tag`, and it makes a shallow clone into a temporary folder, counts it, and removes the clone.
 
 ```
 $ loc junegunn/fzf
@@ -39,6 +39,7 @@ loc                                  # the current folder
 loc ~/projects/app                     # another folder
 loc main.go                          # a single file
 loc junegunn/fzf                     # a public GitHub repo
+loc junegunn/fzf@0.40.0              # a branch or tag, also for any git URL
 loc git@github.com:owner/repo.git    # any git URL, including SSH host aliases
 loc -a                               # everything on disk, ignoring .gitignore
 loc -g -d                            # include generated files and JSON/YAML/Markdown

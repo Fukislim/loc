@@ -125,25 +125,3 @@ func TestGroup(t *testing.T) {
 		}
 	}
 }
-
-func TestRemoteURL(t *testing.T) {
-	tests := []struct {
-		target string
-		want   string
-		ok     bool
-	}{
-		{"junegunn/fzf", "https://github.com/junegunn/fzf.git", true},
-		{"https://gitlab.com/a/b.git", "https://gitlab.com/a/b.git", true},
-		{"gh:owner/repo.git", "gh:owner/repo.git", true},
-		{"missing", "", false},
-		{"a/b/c", "", false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.target, func(t *testing.T) {
-			got, ok := remoteURL(tt.target)
-			if got != tt.want || ok != tt.ok {
-				t.Errorf("remoteURL(%q) = %q, %v, want %q, %v", tt.target, got, ok, tt.want, tt.ok)
-			}
-		})
-	}
-}

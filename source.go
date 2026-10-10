@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,14 +14,34 @@ import (
 
 var githubShorthand = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 
-func remoteURL(target string) (string, bool) {
+func remoteURL(target string) (url, branch string, ok bool) {
+	repo, branch := splitBranch(target)
 	switch {
-	case strings.Contains(target, ":"):
-		return target, true
-	case githubShorthand.MatchString(target):
-		return "https://github.com/" + target + ".git", true
+	case !isRemote(repo):
+		return "", "", false
+	case githubShorthand.MatchString(repo):
+		return "https://github.com/" + repo + ".git", branch, true
 	}
-	return "", false
+	return repo, branch, true
+}
+
+func splitBranch(target string) (repo, branch string) {
+	at := strings.LastIndex(target, "@")
+	if at <= 0 {
+		return target, ""
+	}
+	repo, branch = target[:at], target[at+1:]
+	if branch == "" || strings.Contains(branch, ":") || !isRemote(repo) {
+		return target, ""
+	}
+	return repo, branch
+}
+
+func isRemote(target string) bool {
+	if scheme, rest, ok := strings.Cut(target, "://"); ok {
+		return scheme != "" && strings.Contains(rest, "/")
+	}
+	return strings.Contains(target, ":") || githubShorthand.MatchString(target)
 }
 
 func resolve(target string) (dir string, cleanup func(), err error) {
@@ -31,7 +52,7 @@ func resolve(target string) (dir string, cleanup func(), err error) {
 	if _, err := strconv.Atoi(target); err == nil {
 		return "", noop, fmt.Errorf("%s: no such file or directory; to pass a number, write --top=%s or --dirs=%s", target, target, target)
 	}
-	url, ok := remoteURL(target)
+	url, branch, ok := remoteURL(target)
 	if !ok {
 		return "", noop, fmt.Errorf("%s: no such file or directory", target)
 	}
@@ -40,14 +61,31 @@ func resolve(target string) (dir string, cleanup func(), err error) {
 		return "", noop, err
 	}
 	cleanup = func() { os.RemoveAll(dir) }
-	clone := exec.Command("git", "clone", "--quiet", "--depth", "1", url, dir)
+	args := []string{"-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1"}
+	if branch != "" {
+		args = append(args, "--branch", branch)
+	}
+	clone := exec.Command("git", append(args, url, dir)...)
 	clone.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	clone.Stderr = os.Stderr
+	var gitErrors bytes.Buffer
+	clone.Stderr = &gitErrors
 	if err := clone.Run(); err != nil {
 		cleanup()
-		return "", noop, fmt.Errorf("cloning %s: %w", url, err)
+		if branch != "" {
+			url += " at " + branch
+		}
+		return "", noop, fmt.Errorf("cloning %s: %s", url, cloneError(gitErrors.String(), err))
 	}
 	return dir, cleanup, nil
+}
+
+func cloneError(gitErrors string, err error) string {
+	for line := range strings.Lines(gitErrors) {
+		if message, ok := strings.CutPrefix(line, "fatal: "); ok {
+			return strings.TrimSpace(message)
+		}
+	}
+	return err.Error()
 }
 
 func listFiles(target string, all bool) (root string, paths []string, err error) {

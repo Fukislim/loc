@@ -18,6 +18,7 @@ Target (default: the current folder):
   ~/projects/app                    a folder, counted offline as it is on disk
   main.go                         a single file
   junegunn/fzf                    a GitHub repo, cloned to a temporary folder
+  junegunn/fzf@0.40.0             a branch or tag of a repo (any URL works too)
   git@github.com:owner/repo.git   any git URL, including SSH host aliases
 
 Options:

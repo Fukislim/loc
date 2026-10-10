@@ -347,3 +347,28 @@ func TestRunExclude(t *testing.T) {
 		t.Errorf("expected only main.go to remain:\n%s", got)
 	}
 }
+
+func TestRunClonesBranch(t *testing.T) {
+	origin := t.TempDir()
+	writeFiles(t, origin, map[string]string{"main.go": "package main\n"})
+	git(t, origin, "init", "-q", "-b", "main")
+	git(t, origin, "add", ".")
+	git(t, origin, "commit", "-q", "-m", "init")
+	git(t, origin, "checkout", "-q", "-b", "feature/extra")
+	writeFiles(t, origin, map[string]string{"extra.py": "print(1)\n"})
+	git(t, origin, "add", ".")
+	git(t, origin, "commit", "-q", "-m", "extra")
+	git(t, origin, "checkout", "-q", "main")
+
+	if got := runLoc(t, "file://"+origin); strings.Contains(got, "Python") {
+		t.Errorf("default branch should not contain Python:\n%s", got)
+	}
+	if got := runLoc(t, "file://"+origin+"@feature/extra"); !strings.Contains(got, "Python") {
+		t.Errorf("branch feature/extra should contain Python:\n%s", got)
+	}
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"file://" + origin + "@missing"}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "at missing") {
+		t.Errorf("missing branch error = %v, want it to name the branch", err)
+	}
+}
