@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -83,6 +84,8 @@ func main() {
 	}
 }
 
+const defaultTop = 10
+
 type options struct {
 	all       bool
 	generated bool
@@ -138,30 +141,30 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	files, excluded, err := collect(dir, opts.all, opts.exclude)
+	files, err := collect(dir, opts.all, opts.exclude)
 	if err != nil {
 		return err
 	}
 	s := summarize(files, opts)
-	s.skippedExcluded = excluded
 	if opts.json {
 		return renderJSON(stdout, target, s)
 	}
 	return render(stdout, s, isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
 }
 
-func collect(dir string, all bool, exclude []string) (files []fileCount, excluded int, err error) {
+func collect(dir string, all bool, exclude []string) ([]fileCount, error) {
 	root, paths, err := listFiles(dir, all)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	paths, excluded = withoutExcluded(paths, exclude)
-	files, err = countFiles(root, paths)
+	marked := make(chan map[string]bool, 1)
+	go func() { marked <- linguistMarked(root, paths) }()
+	files, err := countFiles(root, paths, exclude)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	markLinguistGenerated(files, linguistMarked(root, paths))
-	return files, excluded, nil
+	markLinguistGenerated(files, <-marked)
+	return files, nil
 }
 
 func markLinguistGenerated(files []fileCount, marked map[string]bool) {
@@ -186,8 +189,8 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 		flags.BoolVar(&opts.data, name, false, "")
 	}
 	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
-	flags.Var(levelFlag{&opts.top, 10}, "top", "")
-	flags.StringVar(&opts.sort, "sort", "code", "")
+	flags.Var(levelFlag{&opts.top, defaultTop}, "top", "")
+	flags.StringVar(&opts.sort, "sort", "", "")
 	flags.BoolVar(&opts.tui, "tui", false, "")
 	for _, name := range []string{"x", "exclude"} {
 		flags.Var(patternsFlag{&opts.exclude}, name, "")
@@ -207,14 +210,15 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 		targets = append(targets, flags.Arg(0))
 		args = flags.Args()[1:]
 	}
+	if opts.sort != "" && opts.top == 0 {
+		opts.top = defaultTop
+	}
+	opts.sort = cmp.Or(opts.sort, "code")
 	if _, ok := sortKeys[opts.sort]; !ok {
 		return "", options{}, fmt.Errorf("--sort must be code, lines or complexity, got %q", opts.sort)
 	}
 	if opts.tui && opts.json {
 		return "", options{}, errors.New("--tui and --json can't be combined")
-	}
-	if opts.top == 0 && sortSet(flags) {
-		opts.top = 10
 	}
 	switch len(targets) {
 	case 0:
@@ -224,12 +228,6 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	}
 	flags.Usage()
 	return "", options{}, errors.New("expected at most one target")
-}
-
-func sortSet(flags *flag.FlagSet) bool {
-	set := false
-	flags.Visit(func(f *flag.Flag) { set = set || f.Name == "sort" })
-	return set
 }
 
 func isTerminal(w io.Writer) bool {

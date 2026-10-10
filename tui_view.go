@@ -76,11 +76,7 @@ func (m tuiModel) barLine() string {
 	if !m.color || m.summary.total.code == 0 {
 		return ""
 	}
-	codes := map[string]int{}
-	for name, s := range m.summary.languages {
-		codes[name] = s.code
-	}
-	return " " + stackedBar(m.summary.languageNames(), codes, max(1, m.width-2))
+	return " " + languageBar(m.summary, max(1, m.width-2))
 }
 
 func (m tuiModel) tabsLine() string {
@@ -139,11 +135,11 @@ func (m tuiModel) togglesLine() string {
 
 func (m tuiModel) columns() []column {
 	t := m.summary.total
-	numWidth := max(len("Comments"), len(group(t.lines)))
+	numWidth := numberWidth(t)
 	number := func(header string, get func(stats) int) column {
 		return column{header: header, width: max(numWidth, len(header)), value: func(r tuiRow) string { return group(get(r.stats)) }}
 	}
-	share := column{header: "Share", width: len("100.0%"), value: func(r tuiRow) string { return percent(r.stats.code, t.code) }}
+	share := column{header: "Share", width: shareWidth, value: func(r tuiRow) string { return percent(r.stats.code, t.code) }}
 	counts := []column{
 		number("Lines", func(s stats) int { return s.lines }),
 		number("Code", func(s stats) int { return s.code }),
@@ -175,11 +171,10 @@ func (c column) align(text string) string {
 }
 
 func (m tuiModel) mix(r tuiRow) string {
-	if !r.folder {
+	if !r.isFolder {
 		return ""
 	}
-	f := folder{stats: r.stats, languages: r.languages}
-	text, _ := layout{color: m.color}.languageMix(f)
+	text, _ := languageMix(r.folder, m.color)
 	return text
 }
 
@@ -232,7 +227,7 @@ func (m tuiModel) longestName() int {
 
 func (m tuiModel) rowLine(r tuiRow, columns []column, nameWidth int, selected bool) string {
 	marker := m.dot(r.language)
-	if r.folder {
+	if r.isFolder {
 		marker = "▸ "
 	}
 	cells := pad(shorten(r.name, nameWidth), nameWidth)
@@ -280,7 +275,7 @@ func (m tuiModel) notesLine() string {
 func (m tuiModel) footerLine() string {
 	switch m.inputMode {
 	case '/':
-		return " " + bold + "filter files:" + reset + " " + m.input + "█   " + dim + "enter keep · esc close" + reset
+		return " " + bold + "filter files:" + reset + " " + m.filter + "█   " + dim + "enter keep · esc close" + reset
 	case 'x':
 		return " " + bold + "exclude:" + reset + " " + m.input + "█   " + dim + "names, globs or paths, comma-separated · enter apply · esc cancel" + reset
 	}

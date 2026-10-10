@@ -37,13 +37,11 @@ func (lang language) branching(keywords ...string) language {
 }
 
 var (
-	cBranches      = []string{"if", "for", "while", "case", "catch", "&&", "||"}
-	pythonBranches = []string{"if", "elif", "for", "while", "except", "case", "and", "or"}
-	rubyBranches   = []string{"if", "elsif", "unless", "while", "until", "for", "when", "rescue", "&&", "||", "and", "or"}
-	shellBranches  = []string{"if", "elif", "for", "while", "until", "case", "&&", "||"}
-	luaBranches    = []string{"if", "elseif", "for", "while", "repeat", "and", "or"}
-	mlBranches     = []string{"if", "case", "match", "when", "&&", "||"}
-	lispBranches   = []string{"if", "when", "unless", "cond", "case", "loop", "while"}
+	cBranches     = []string{"if", "for", "while", "case", "catch", "&&", "||"}
+	rubyBranches  = []string{"if", "elsif", "unless", "while", "until", "for", "when", "rescue", "&&", "||", "and", "or"}
+	shellBranches = []string{"if", "elif", "for", "while", "until", "case", "&&", "||"}
+	mlBranches    = []string{"if", "case", "match", "when", "&&", "||"}
+	lispBranches  = []string{"if", "when", "unless", "cond", "case", "loop", "while"}
 )
 
 var languages = []language{
@@ -72,7 +70,7 @@ var languages = []language{
 	{name: "HCL", extensions: []string{".tf", ".tfvars", ".hcl"}, lineComments: []string{"#", "//"}, blockStart: "/*", blockEnd: "*/"},
 	{name: "Nix", extensions: []string{".nix"}, lineComments: []string{"#"}, blockStart: "/*", blockEnd: "*/", branches: []string{"if", "&&", "||"}},
 	{name: "SQL", extensions: []string{".sql"}, lineComments: []string{"--"}, blockStart: "/*", blockEnd: "*/", branches: []string{"WHEN", "when"}},
-	{name: "Lua", extensions: []string{".lua"}, lineComments: []string{"--"}, blockStart: "--[[", blockEnd: "]]", branches: luaBranches},
+	{name: "Lua", extensions: []string{".lua"}, lineComments: []string{"--"}, blockStart: "--[[", blockEnd: "]]", branches: []string{"if", "elseif", "for", "while", "repeat", "and", "or"}},
 	{name: "Haskell", extensions: []string{".hs"}, lineComments: []string{"--"}, blockStart: "{-", blockEnd: "-}", branches: mlBranches},
 	{name: "Elm", extensions: []string{".elm"}, lineComments: []string{"--"}, blockStart: "{-", blockEnd: "-}", branches: mlBranches},
 	{name: "OCaml", extensions: []string{".ml", ".mli"}, blockStart: "(*", blockEnd: "*)", branches: mlBranches},
@@ -89,7 +87,7 @@ var languages = []language{
 	hashStyle("GraphQL", ".graphql", ".gql"),
 	hashStyle("Julia", ".jl").branching("if", "elseif", "for", "while", "catch", "&&", "||"),
 	hashStyle("Perl", ".pl", ".pm").branching("if", "elsif", "unless", "for", "foreach", "while", "until", "&&", "||", "and", "or"),
-	hashStyle("Python", ".py", ".pyi").branching(pythonBranches...),
+	hashStyle("Python", ".py", ".pyi").branching("if", "elif", "for", "while", "except", "case", "and", "or"),
 	hashStyle("R", ".r").branching("if", "for", "while", "&&", "||"),
 	hashStyle("Ruby", ".rb", ".rake").branching(rubyBranches...),
 	hashStyle("Shell", ".sh", ".bash").branching(shellBranches...),

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -26,11 +27,10 @@ var viewNames = []string{"Languages", "Folders", "Files"}
 var tuiSortKeys = []string{"code", "lines", "complexity", "name"}
 
 type tuiRow struct {
-	name      string
-	language  string
-	folder    bool
-	stats     stats
-	languages map[string]int
+	name     string
+	language string
+	isFolder bool
+	folder
 }
 
 type loadedMsg struct {
@@ -101,7 +101,7 @@ func (m tuiModel) load() tea.Cmd {
 				return loadedMsg{cleanup: cleanup, err: err}
 			}
 		}
-		files, _, err := collect(dir, all, nil)
+		files, err := collect(dir, all, nil)
 		return loadedMsg{dir: dir, cleanup: cleanup, files: files, err: err}
 	}
 }
@@ -120,43 +120,36 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.files = msg.files
-		m.refresh()
+		m.recount()
 	case tea.KeyMsg:
 		return m.handleKey(msg)
 	}
 	return m, nil
 }
 
+func (m *tuiModel) recount() {
+	m.summary = summarize(m.files, m.opts)
+	m.refresh()
+}
+
 func (m *tuiModel) refresh() {
-	var kept []fileCount
-	excluded := 0
-	for _, file := range m.files {
-		if isExcluded(file.path, m.opts.exclude) {
-			excluded++
-		} else {
-			kept = append(kept, file)
-		}
-	}
-	m.summary = summarize(kept, m.opts)
-	m.summary.skippedExcluded = excluded
 	m.rows = m.buildRows()
 	m.clampCursor()
 }
 
 func (m tuiModel) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if key.String() == "ctrl+c" {
+	switch {
+	case key.String() == "ctrl+c", m.help && key.String() == "q":
 		return m, tea.Quit
-	}
-	if m.inputMode != 0 {
-		m = m.handleInput(key)
-		m.refresh()
+	case m.inputMode != 0:
+		m.handleInput(key)
+		return m, nil
+	case m.help:
+		m.help = false
 		return m, nil
 	}
-	if m.help {
-		m.help = false
-		if key.String() == "q" {
-			return m, tea.Quit
-		}
+	if delta, ok := m.moveDelta(key.String()); ok {
+		m.move(delta)
 		return m, nil
 	}
 	switch key.String() {
@@ -170,38 +163,25 @@ func (m tuiModel) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.view = (m.view + 1) % 3
 	case "shift+tab":
 		m.view = (m.view + 2) % 3
-	case "up", "k":
-		m.move(-1)
-		return m, nil
-	case "down", "j":
-		m.move(1)
-		return m, nil
-	case "pgup":
-		m.move(-m.pageSize())
-		return m, nil
-	case "pgdown", " ":
-		m.move(m.pageSize())
-		return m, nil
-	case "home":
-		m.move(-len(m.rows))
-		return m, nil
-	case "end":
-		m.move(len(m.rows))
-		return m, nil
 	case "enter", "right", "l":
 		m.open()
 	case "backspace", "left", "h", "esc":
 		m.back()
+		return m, nil
 	case "s":
 		m.sortKey = tuiSortKeys[(slices.Index(tuiSortKeys, m.sortKey)+1)%len(tuiSortKeys)]
 	case "/":
-		m.view, m.inputMode, m.input = filesView, '/', m.filter
+		m.view, m.inputMode = filesView, '/'
 	case "x":
 		m.inputMode, m.input = 'x', strings.Join(m.opts.exclude, ",")
 	case "g":
 		m.opts.generated = !m.opts.generated
+		m.recount()
+		return m, nil
 	case "d":
 		m.opts.data = !m.opts.data
+		m.recount()
+		return m, nil
 	case "a":
 		m.opts.all = !m.opts.all
 		m.loading = true
@@ -211,33 +191,50 @@ func (m tuiModel) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m tuiModel) handleInput(key tea.KeyMsg) tuiModel {
+func (m tuiModel) moveDelta(key string) (int, bool) {
+	switch key {
+	case "up", "k":
+		return -1, true
+	case "down", "j":
+		return 1, true
+	case "pgup":
+		return -m.pageSize(), true
+	case "pgdown", " ":
+		return m.pageSize(), true
+	case "home":
+		return -len(m.rows), true
+	case "end":
+		return len(m.rows), true
+	}
+	return 0, false
+}
+
+func (m *tuiModel) handleInput(key tea.KeyMsg) {
+	text := &m.input
+	if m.inputMode == '/' {
+		text = &m.filter
+	}
 	switch key.Type {
 	case tea.KeyEsc:
 		m.inputMode = 0
 	case tea.KeyEnter:
-		m.apply()
+		if m.inputMode == 'x' {
+			var patterns []string
+			if err := (patternsFlag{&patterns}).Set(m.input); err == nil {
+				m.opts.exclude = patterns
+				m.recount()
+			}
+		}
 		m.inputMode = 0
 	case tea.KeyBackspace:
-		if runes := []rune(m.input); len(runes) > 0 {
-			m.input = string(runes[:len(runes)-1])
+		if runes := []rune(*text); len(runes) > 0 {
+			*text = string(runes[:len(runes)-1])
 		}
 	case tea.KeyRunes, tea.KeySpace:
-		m.input += string(key.Runes)
+		*text += string(key.Runes)
 	}
 	if m.inputMode == '/' {
-		m.filter = m.input
-	}
-	return m
-}
-
-func (m *tuiModel) apply() {
-	if m.inputMode != 'x' {
-		return
-	}
-	var patterns []string
-	if err := (patternsFlag{&patterns}).Set(m.input); err == nil {
-		m.opts.exclude = patterns
+		m.refresh()
 	}
 }
 
@@ -250,7 +247,7 @@ func (m *tuiModel) open() {
 	case m.view == languagesView:
 		m.language, m.filter, m.view = row.name, "", filesView
 		m.cursor[filesView], m.offset[filesView] = 0, 0
-	case m.view == foldersView && row.folder:
+	case m.view == foldersView && row.isFolder:
 		m.folder = path.Join(m.folder, strings.TrimSuffix(row.name, "/"))
 		m.cursor[foldersView], m.offset[foldersView] = 0, 0
 	}
@@ -263,8 +260,10 @@ func (m *tuiModel) back() {
 		m.folder = strings.TrimPrefix(path.Dir(m.folder), ".")
 		m.rows = m.buildRows()
 		m.cursor[foldersView] = max(0, slices.IndexFunc(m.rows, func(r tuiRow) bool { return r.name == left }))
-	case m.view == filesView && (m.language != "" || m.filter != ""):
+		m.clampCursor()
+	case m.view == filesView:
 		m.language, m.filter = "", ""
+		m.refresh()
 	}
 }
 
@@ -290,7 +289,7 @@ func (m tuiModel) buildRows() []tuiRow {
 	switch m.view {
 	case languagesView:
 		for name, st := range m.summary.languages {
-			rows = append(rows, tuiRow{name: name, language: name, stats: st})
+			rows = append(rows, tuiRow{name: name, language: name, folder: folder{stats: st}})
 		}
 	case foldersView:
 		rows = folderRows(m.summary.files, m.folder)
@@ -298,7 +297,7 @@ func (m tuiModel) buildRows() []tuiRow {
 		filter := strings.ToLower(m.filter)
 		for _, f := range m.summary.files {
 			if (m.language == "" || f.language == m.language) && strings.Contains(strings.ToLower(f.path), filter) {
-				rows = append(rows, tuiRow{name: filepath.ToSlash(f.path), language: f.language, stats: f.stats})
+				rows = append(rows, tuiRow{name: filepath.ToSlash(f.path), language: f.language, folder: folder{stats: f.stats}})
 			}
 		}
 	}
@@ -317,8 +316,7 @@ func folderRows(files []fileCount, folder string) []tuiRow {
 	if folder != "" {
 		prefix = folder + "/"
 	}
-	children := map[string]*tuiRow{}
-	var order []string
+	children := map[string]tuiRow{}
 	for _, f := range files {
 		rest, ok := strings.CutPrefix(filepath.ToSlash(f.path), prefix)
 		if !ok {
@@ -328,21 +326,13 @@ func folderRows(files []fileCount, folder string) []tuiRow {
 		if isFolder {
 			name += "/"
 		}
-		row, seen := children[name]
-		if !seen {
-			row = &tuiRow{name: name, folder: isFolder, languages: map[string]int{}}
-			if !isFolder {
-				row.language = f.language
-			}
-			children[name] = row
-			order = append(order, name)
+		row := children[name]
+		row.name, row.isFolder = name, isFolder
+		if !isFolder {
+			row.language = f.language
 		}
-		row.stats.add(f.stats)
-		row.languages[f.language] += f.code
+		row.addFile(f)
+		children[name] = row
 	}
-	rows := make([]tuiRow, 0, len(order))
-	for _, name := range order {
-		rows = append(rows, *children[name])
-	}
-	return rows
+	return slices.Collect(maps.Values(children))
 }

@@ -91,10 +91,13 @@ type fileCount struct {
 	stats
 }
 
-func countFile(root, path string) (fileCount, bool, error) {
+func countFile(root, path string, exclude []string) (fileCount, bool, error) {
 	lang, ok := detect(path)
 	if !ok {
 		return fileCount{}, false, nil
+	}
+	if isExcluded(path, exclude) {
+		return fileCount{path: path, language: lang.name}, true, nil
 	}
 	full := filepath.Join(root, path)
 	info, err := os.Lstat(full)
@@ -123,7 +126,7 @@ func countFile(root, path string) (fileCount, bool, error) {
 	}, true, nil
 }
 
-func countFiles(root string, paths []string) ([]fileCount, error) {
+func countFiles(root string, paths, exclude []string) ([]fileCount, error) {
 	workers := runtime.NumCPU()
 	results := make([][]fileCount, workers)
 	errs := make([]error, workers)
@@ -131,7 +134,7 @@ func countFiles(root string, paths []string) ([]fileCount, error) {
 	for w := range workers {
 		wg.Go(func() {
 			for i := w; i < len(paths); i += workers {
-				counted, ok, err := countFile(root, paths[i])
+				counted, ok, err := countFile(root, paths[i], exclude)
 				if err != nil {
 					errs[w] = err
 					return

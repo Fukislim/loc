@@ -27,7 +27,7 @@ func newLayout(s summary, color bool) layout {
 	l := layout{
 		color:     color,
 		nameWidth: len("Language"),
-		numWidth:  max(len("Comments"), len(group(s.total.lines))),
+		numWidth:  numberWidth(s.total),
 		totalCode: s.total.code,
 	}
 	if color {
@@ -42,6 +42,10 @@ func newLayout(s summary, color bool) layout {
 	return l
 }
 
+func numberWidth(total stats) int {
+	return max(len("Comments"), len(group(total.lines)))
+}
+
 func (l layout) width() int {
 	return l.marker + l.nameWidth + 2 + shareWidth + 5*(l.numWidth+2)
 }
@@ -50,7 +54,7 @@ func render(w io.Writer, s summary, color bool) error {
 	l := newLayout(s, color)
 	var b strings.Builder
 	if color && s.total.code > 0 {
-		writeBar(&b, s, l.width())
+		b.WriteString(languageBar(s, l.width()) + "\n\n")
 	}
 	l.writeLanguages(&b, s)
 	if s.folders != nil {
@@ -83,7 +87,7 @@ func (l layout) writeFolders(b *strings.Builder, s summary) {
 	mixWidth := len("Languages")
 	for i, name := range names {
 		var visible int
-		mixes[i], visible = l.languageMix(s.folders[name])
+		mixes[i], visible = languageMix(s.folders[name], l.color)
 		mixWidth = max(mixWidth, visible)
 	}
 	rule := strings.Repeat("─", l.width()+2+mixWidth) + "\n"
@@ -102,7 +106,11 @@ func (l layout) writeLargest(b *strings.Builder, files []fileCount) {
 		languageWidth = max(languageWidth, len(file.language))
 	}
 	widths := []int{l.numWidth, l.numWidth, l.numWidth, l.numWidth, len("Complexity")}
-	rule := strings.Repeat("─", l.marker+pathWidth+2+languageWidth+4*(l.numWidth+2)+len("  Complexity")) + "\n"
+	ruleWidth := l.marker + pathWidth + 2 + languageWidth
+	for _, w := range widths {
+		ruleWidth += w + 2
+	}
+	rule := strings.Repeat("─", ruleWidth) + "\n"
 	row := func(prefix, path, language string, numbers ...string) {
 		fmt.Fprintf(b, "%s%-*s  %-*s", prefix, pathWidth, path, languageWidth, language)
 		for i, n := range numbers {
@@ -118,14 +126,14 @@ func (l layout) writeLargest(b *strings.Builder, files []fileCount) {
 	b.WriteString(rule)
 }
 
-func (l layout) languageMix(f folder) (text string, visible int) {
+func languageMix(f folder, color bool) (text string, visible int) {
 	names := f.languageNames()
 	main := names[0]
 	text = main + " " + percent(f.languages[main], f.code)
 	if len(names) > 1 {
 		text += fmt.Sprintf(" +%d", len(names)-1)
 	}
-	if !l.color {
+	if !color {
 		return text, len(text)
 	}
 	return miniBar(names, f.languages) + " " + text, miniBarWidth + 1 + len(text)
@@ -204,12 +212,12 @@ func quantity(n int, noun string) string {
 	return group(n) + " " + noun + "s"
 }
 
-func writeBar(b *strings.Builder, s summary, width int) {
+func languageBar(s summary, width int) string {
 	codes := map[string]int{}
 	for name, language := range s.languages {
 		codes[name] = language.code
 	}
-	b.WriteString(stackedBar(s.languageNames(), codes, width) + "\n\n")
+	return stackedBar(s.languageNames(), codes, width)
 }
 
 func miniBar(names []string, codes map[string]int) string {

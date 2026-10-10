@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -37,37 +38,28 @@ func cleanPattern(pattern string) string {
 }
 
 func isExcluded(file string, patterns []string) bool {
-	parts := strings.Split(filepath.ToSlash(file), "/")
-	for _, pattern := range patterns {
-		if strings.Contains(pattern, "/") {
-			for i := range parts {
-				if ok, _ := path.Match(pattern, strings.Join(parts[:i+1], "/")); ok {
-					return true
-				}
-			}
-			continue
-		}
-		for _, part := range parts {
+	if len(patterns) == 0 {
+		return false
+	}
+	slashed := filepath.ToSlash(file)
+	return slices.ContainsFunc(patterns, func(pattern string) bool { return matches(pattern, slashed) })
+}
+
+func matches(pattern, slashed string) bool {
+	if !strings.Contains(pattern, "/") {
+		for part := range strings.SplitSeq(slashed, "/") {
 			if ok, _ := path.Match(pattern, part); ok {
+				return true
+			}
+		}
+		return false
+	}
+	for end := range len(slashed) + 1 {
+		if end == len(slashed) || slashed[end] == '/' {
+			if ok, _ := path.Match(pattern, slashed[:end]); ok {
 				return true
 			}
 		}
 	}
 	return false
-}
-
-func withoutExcluded(paths, patterns []string) (kept []string, excluded int) {
-	if len(patterns) == 0 {
-		return paths, 0
-	}
-	for _, p := range paths {
-		if !isExcluded(p, patterns) {
-			kept = append(kept, p)
-			continue
-		}
-		if _, ok := detect(p); ok {
-			excluded++
-		}
-	}
-	return kept, excluded
 }

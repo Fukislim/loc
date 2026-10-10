@@ -37,6 +37,10 @@ func summarize(files []fileCount, opts options) summary {
 		s.folders = map[string]folder{}
 	}
 	for _, file := range files {
+		if isExcluded(file.path, opts.exclude) {
+			s.skippedExcluded++
+			continue
+		}
 		if file.generated && !opts.generated {
 			s.skippedGenerated++
 			continue
@@ -69,13 +73,17 @@ func summarize(files []fileCount, opts options) summary {
 }
 
 func (s summary) addToFolder(name string, file fileCount) {
-	f, ok := s.folders[name]
-	if !ok {
+	f := s.folders[name]
+	f.addFile(file)
+	s.folders[name] = f
+}
+
+func (f *folder) addFile(file fileCount) {
+	if f.languages == nil {
 		f.languages = map[string]int{}
 	}
 	f.add(file.stats)
 	f.languages[file.language] += file.code
-	s.folders[name] = f
 }
 
 func folderOf(path string, depth int) string {

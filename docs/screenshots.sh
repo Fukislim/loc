@@ -14,7 +14,7 @@ done
 [ -f "$font" ] || { echo "screenshots: font $font not found; set FONT=/path/to/mono.ttf" >&2; exit 1; }
 
 shot() {
-	name=$1 columns=$2 rows=$3 prompt=$4 command=$5 keys=$6
+	name=$1 columns=$2 rows=$3 mode=$4 command=$5 keys=$6
 	tmux new-session -d -s "$session" -x "$columns" -y "$rows" "$command; sleep 600"
 	tries=0
 	until tmux capture-pane -t "$session" -p | grep -q '^ *Tests '; do
@@ -27,19 +27,21 @@ shot() {
 		sleep 0.3
 	done
 	{
-		if [ "$prompt" = yes ]; then
+		case $mode in
+		cli)
 			printf '%s[38;2;120;120;120m$%s[0m %s\n\n' "$esc" "$esc" "$command"
 			tmux capture-pane -t "$session" -p -e
-		else
-			tmux capture-pane -t "$session" -p -e -N
-		fi
-	} | sed -e "s/${esc}\[39m/${esc}[38;2;196;196;196m/g" -e :a -e '/^\n*$/{$d;N;ba' -e '}' >"$work/$name.ansi"
+			;;
+		fullscreen) tmux capture-pane -t "$session" -p -e -N ;;
+		esac
+	} | sed "s/${esc}\[39m/${esc}[38;2;196;196;196m/g" |
+		awk '{ line[NR] = $0 } NF { last = NR } END { for (i = 1; i <= last; i++) print line[i] }' >"$work/$name.ansi"
 	tmux kill-session -t "$session"
 	freeze --execute "cat $work/$name.ansi" --window --padding 20,32 --margin 0 \
 		--font.file "$font" --font.family "Hack Nerd Font Mono" --font.size 14 --line-height 1.3 \
 		--output "$name.png" </dev/null
 }
 
-shot loc 100 40 yes "loc junegunn/fzf" ""
-shot dirs-top 130 60 yes "loc junegunn/fzf --dirs --sort=complexity --top=5" ""
-shot tui 104 26 no "loc --tui junegunn/fzf" "2 Down"
+shot loc 100 40 cli "loc junegunn/fzf" ""
+shot dirs-top 130 60 cli "loc junegunn/fzf --dirs --sort=complexity --top=5" ""
+shot tui 104 26 fullscreen "loc --tui junegunn/fzf" "2 Down"
