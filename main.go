@@ -33,6 +33,9 @@ Options:
       --dirs[=N]    Add a table per folder, N levels deep (default 1), with
                     each folder's main language and language mix.
       --top[=N]     Add the N largest files by lines of code (default 10).
+  -j, --json        Print JSON instead of tables, for scripts and agents.
+                    Shares are percentages; folders and largest_files
+                    appear with --dirs and --top.
   -h, --help        Show this help.
 
 Options can go before or after the target. Use = for values: --top=5.
@@ -53,6 +56,7 @@ Examples:
   loc -a ~/projects/webapp     include node_modules, .venv and other ignored files
   loc --dirs=2 --top=5      which folders and files are biggest
   loc junegunn/fzf -d       a GitHub repo, including Markdown and config files
+  loc --json | jq '.languages[0].name'    the main language, for scripts
 `
 
 func main() {
@@ -68,6 +72,7 @@ type options struct {
 	data      bool
 	dirs      int
 	top       int
+	json      bool
 }
 
 type levelFlag struct {
@@ -121,7 +126,11 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if !opts.generated {
 		markLinguistGenerated(files, linguistMarked(root, paths))
 	}
-	return render(stdout, summarize(files, opts), isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
+	s := summarize(files, opts)
+	if opts.json {
+		return renderJSON(stdout, target, s)
+	}
+	return render(stdout, s, isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
 }
 
 func markLinguistGenerated(files []fileCount, marked map[string]bool) {
@@ -147,6 +156,9 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	}
 	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
 	flags.Var(levelFlag{&opts.top, 10}, "top", "")
+	for _, name := range []string{"j", "json"} {
+		flags.BoolVar(&opts.json, name, false, "")
+	}
 
 	var targets []string
 	for {

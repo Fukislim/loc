@@ -12,25 +12,25 @@ $ loc junegunn/fzf
 
   Language     Share     Files     Lines      Code  Comments    Blanks
 ──────────────────────────────────────────────────────────────────────
-● Go           64.2%        90    33,953    28,547     2,671     2,735
-● Ruby         16.4%        12     8,608     7,281       464       863
-● Markdown     11.6%         9     6,163     5,144         6     1,013
-● Vim script    2.4%         1     1,321     1,073       117       131
-● Shell         2.0%         6     1,188       893       185       110
-● YAML          1.1%        14       595       498        21        76
-● Zsh           1.1%         2       679       476       149        54
-● Fish          0.6%         3       406       270        68        68
-● Makefile      0.4%         1       232       174        16        42
-● PowerShell    0.1%         1        65        60         0         5
+● Go           73.3%        88    33,573    28,185     2,665     2,723
+● Ruby         18.9%        12     8,608     7,281       464       863
+● Vim script    2.8%         1     1,321     1,073       117       131
+● Shell         2.3%         6     1,188       893       185       110
+● Zsh           1.2%         2       679       476       149        54
+● Fish          0.7%         3       406       270        68        68
+● Makefile      0.5%         1       232       174        16        42
+● PowerShell    0.2%         1        65        60         0         5
 ● Dockerfile    0.0%         1        22        18         2         2
-● TOML          0.0%         1        12        10         1         1
 ──────────────────────────────────────────────────────────────────────
-  Total       100.0%       141    53,244    44,444     3,700     5,100
+  Total       100.0%       115    46,094    38,430     3,666     3,998
+
+Tests    43 files · 12,678 lines of code · 33.0% of all code
+Skipped  2 generated files (-g) · 24 data and docs files (-d)
 ```
 
-In a terminal the bar on top is a stacked chart in GitHub's language colors, like the language bar on a GitHub repo page; each `●` shows the matching color. **Share** is each language's part of all lines of code.
+In a terminal the bar on top is a stacked chart in GitHub's language colors, like the language bar on a GitHub repo page; each `●` shows the matching color. **Share** is each language's part of all lines of code. Under the table, **Tests** shows how much code lives in test files and **Skipped** what the defaults left out.
 
-The Go standard library (8,000 files, 3 million lines) takes about half a second on an Apple Silicon Mac.
+The Go standard library (8,000 files, 3 million lines) takes about 0.3 seconds on an Apple Silicon Mac; a project with 58,000 files including `node_modules` and a virtualenv (`loc -a`) takes 1.5 seconds.
 
 ## Usage
 
@@ -41,7 +41,10 @@ loc main.go                          # a single file
 loc junegunn/fzf                     # a public GitHub repo
 loc git@github.com:owner/repo.git    # any git URL, including SSH host aliases
 loc -a                               # everything on disk, ignoring .gitignore
-loc --help                           # usage
+loc -g -d                            # include generated files and JSON/YAML/Markdown
+loc --dirs=2 --top=5                 # per folder, two levels deep, and the 5 largest files
+loc --json                           # machine-readable output
+loc --help                           # all options, explained
 ```
 
 Flags may come before or after the target (`loc -a ~/projects/app` or `loc ~/projects/app -a`).
@@ -84,6 +87,41 @@ crates/app-core/src/agent.rs            Rust         1,065     1,014         0  
 
 Values need `=`: write `--top=5`, not `--top 5`.
 
+### JSON for scripts and agents
+
+`-j` / `--json` prints the same data as JSON. Shares are percentages with one decimal; `folders` and `largest_files` appear only with `--dirs` and `--top`; `skipped` says what the defaults left out.
+
+```sh
+$ loc ~/projects/mytool --json | jq -c '{main: .languages[0].name, share: .languages[0].share, tests: .tests.share}'
+{"main":"Go","share":84.5,"tests":44.2}
+
+$ loc junegunn/fzf -j --top=3 | jq -c '.largest_files[] | [.path, .code]'
+["src/terminal.go",7641]
+["src/options.go",3727]
+["test/test_core.rb",2557]
+```
+
+```
+$ loc ~/projects/mytool --json --dirs --top=1
+{
+  "target": "/home/user/projects/mytool",
+  "languages": [
+    { "name": "Go", "share": 84.5, "files": 2, "lines": 235, "code": 212, "comments": 0, "blanks": 23 },
+    { "name": "Makefile", "share": 14.3, "files": 1, "lines": 47, "code": 36, "comments": 0, "blanks": 11 },
+    { "name": "Shell", "share": 1.2, "files": 1, "lines": 16, "code": 3, "comments": 12, "blanks": 1 }
+  ],
+  "total": { "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35 },
+  "tests": { "share": 44.2, "files": 1, "lines": 121, "code": 111, "comments": 0, "blanks": 10 },
+  "skipped": { "generated_files": 0, "data_files": 1 },
+  "folders": [
+    { "path": "./", "share": 100, "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35, "languages": [{ "name": "Go", "share": 84.5, "code": 212 }, { "name": "Makefile", "share": 14.3, "code": 36 }, { "name": "Shell", "share": 1.2, "code": 3 }] }
+  ],
+  "largest_files": [
+    { "path": "main_test.go", "language": "Go", "lines": 121, "code": 111, "comments": 0, "blanks": 10 }
+  ]
+}
+```
+
 ## What gets counted
 
 - **Inside a git repo**, the file list comes from `git ls-files --cached --others --exclude-standard`: tracked files plus untracked files that `.gitignore` does not exclude. Files deleted from disk but still tracked are skipped.
@@ -119,7 +157,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 
 ## Configuration
 
-Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `--dirs[=N]`, `--top[=N]`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
+Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `--dirs[=N]`, `--top[=N]`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
 
 ## Development
 
