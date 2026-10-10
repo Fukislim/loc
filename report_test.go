@@ -49,13 +49,14 @@ func TestPercent(t *testing.T) {
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
 func TestRenderWithColor(t *testing.T) {
-	byLanguage := map[string]stats{
-		"Go":       {files: 2, lines: 5, code: 3, comments: 1, blanks: 1},
-		"Markdown": {files: 1, lines: 1, code: 1},
-		"Python":   {files: 1, lines: 2, code: 1, comments: 1},
+	files := []fileCount{
+		{path: "main.go", language: "Go", stats: stats{files: 1, lines: 4, code: 2, comments: 1, blanks: 1}},
+		{path: "lib/util.go", language: "Go", stats: stats{files: 1, lines: 1, code: 1}},
+		{path: "README.md", language: "Markdown", stats: stats{files: 1, lines: 1, code: 1}},
+		{path: "script.py", language: "Python", stats: stats{files: 1, lines: 2, code: 1, comments: 1}},
 	}
 	var b strings.Builder
-	if err := render(&b, byLanguage, true); err != nil {
+	if err := render(&b, summarize(files), true); err != nil {
 		t.Fatal(err)
 	}
 	got := b.String()

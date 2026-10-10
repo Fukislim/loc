@@ -204,3 +204,12 @@ func TestRunHelp(t *testing.T) {
 		})
 	}
 }
+
+func TestRunSingleFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	got := runLoc(t, filepath.Join(dir, "main.go"))
+	if !strings.Contains(got, "Go        100.0%         1         4         2         1         1\n") {
+		t.Errorf("unexpected output:\n%s", got)
+	}
+}

@@ -49,15 +49,15 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	paths, err := listFiles(dir, all)
+	root, paths, err := listFiles(dir, all)
 	if err != nil {
 		return err
 	}
-	byLanguage, err := countFiles(paths)
+	files, err := countFiles(root, paths)
 	if err != nil {
 		return err
 	}
-	return render(stdout, byLanguage, isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
+	return render(stdout, summarize(files), isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
 }
 
 func parseArgs(args []string, stderr io.Writer) (target string, all bool, err error) {

@@ -24,14 +24,13 @@ func (l layout) width() int {
 	return l.marker + l.nameWidth + 2 + shareWidth + 5*(l.numWidth+2)
 }
 
-func render(w io.Writer, byLanguage map[string]stats, color bool) error {
+func render(w io.Writer, s summary, color bool) error {
+	byLanguage, total := s.languages, s.total
 	names := slices.SortedFunc(maps.Keys(byLanguage), func(a, b string) int {
 		return cmp.Or(cmp.Compare(byLanguage[b].code, byLanguage[a].code), strings.Compare(a, b))
 	})
-	var total stats
 	l := layout{nameWidth: len("Language")}
 	for _, name := range names {
-		total.add(byLanguage[name])
 		l.nameWidth = max(l.nameWidth, len(name))
 	}
 	l.numWidth = max(len("Comments"), len(group(total.lines)))

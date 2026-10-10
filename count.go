@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -79,63 +81,57 @@ func isBinary(data []byte) bool {
 	return bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0
 }
 
-func countFile(path string, lang language) (stats, error) {
-	info, err := os.Lstat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return stats{}, nil
-	}
-	if err != nil {
-		return stats{}, err
-	}
-	if !info.Mode().IsRegular() {
-		return stats{}, nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return stats{}, err
-	}
-	if isBinary(data) {
-		return stats{}, nil
-	}
-	return countSource(data, lang), nil
+type fileCount struct {
+	path     string
+	language string
+	stats
 }
 
-func countFiles(paths []string) (map[string]stats, error) {
+func countFile(root, path string) (fileCount, bool, error) {
+	lang, ok := detect(path)
+	if !ok {
+		return fileCount{}, false, nil
+	}
+	full := filepath.Join(root, path)
+	info, err := os.Lstat(full)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fileCount{}, false, nil
+	}
+	if err != nil {
+		return fileCount{}, false, err
+	}
+	if !info.Mode().IsRegular() {
+		return fileCount{}, false, nil
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return fileCount{}, false, err
+	}
+	if isBinary(data) {
+		return fileCount{}, false, nil
+	}
+	return fileCount{path: path, language: lang.name, stats: countSource(data, lang)}, true, nil
+}
+
+func countFiles(root string, paths []string) ([]fileCount, error) {
 	workers := runtime.NumCPU()
-	partials := make([]map[string]stats, workers)
+	results := make([][]fileCount, workers)
 	errs := make([]error, workers)
 	var wg sync.WaitGroup
 	for w := range workers {
-		partials[w] = map[string]stats{}
 		wg.Go(func() {
 			for i := w; i < len(paths); i += workers {
-				lang, ok := detect(paths[i])
-				if !ok {
-					continue
-				}
-				s, err := countFile(paths[i], lang)
+				counted, ok, err := countFile(root, paths[i])
 				if err != nil {
 					errs[w] = err
 					return
 				}
-				if s.files == 0 {
-					continue
+				if ok {
+					results[w] = append(results[w], counted)
 				}
-				total := partials[w][lang.name]
-				total.add(s)
-				partials[w][lang.name] = total
 			}
 		})
 	}
 	wg.Wait()
-
-	merged := map[string]stats{}
-	for _, partial := range partials {
-		for name, s := range partial {
-			total := merged[name]
-			total.add(s)
-			merged[name] = total
-		}
-	}
-	return merged, errors.Join(errs...)
+	return slices.Concat(results...), errors.Join(errs...)
 }
