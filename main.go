@@ -44,7 +44,7 @@ Options:
                     such as if, for, while, case, && and ||.
       --sort=KEY    Order --top by code (default), lines or complexity.
                     --sort=complexity finds refactoring candidates.
-      --tui         Explore interactively: browse folders, filter and sort
+  -t, --tui         Explore interactively: browse folders, filter and sort
                     files, and toggle -a, -g, -d and -x live. Press ? inside
                     for the keys.
   -j, --json        Print JSON instead of tables, for scripts and agents.
@@ -71,7 +71,7 @@ Examples:
   loc -a ~/projects/webapp     include node_modules, .venv and other ignored files
   loc --dirs=2 --top=5      which folders and files are biggest
   loc --sort=complexity     the 10 most branch-heavy files
-  loc --tui ~/projects/app    browse a project interactively
+  loc -t ~/projects/app       browse a project interactively
   loc -x evals,'*.sql'      leave out the evals folder and SQL files
   loc junegunn/fzf -d       a GitHub repo, including Markdown and config files
   loc --json | jq '.languages[0].name'    the main language, for scripts
@@ -191,7 +191,9 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
 	flags.Var(levelFlag{&opts.top, defaultTop}, "top", "")
 	flags.StringVar(&opts.sort, "sort", "", "")
-	flags.BoolVar(&opts.tui, "tui", false, "")
+	for _, name := range []string{"t", "tui"} {
+		flags.BoolVar(&opts.tui, name, false, "")
+	}
 	for _, name := range []string{"x", "exclude"} {
 		flags.Var(patternsFlag{&opts.exclude}, name, "")
 	}

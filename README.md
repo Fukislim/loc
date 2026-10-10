@@ -12,7 +12,7 @@ Run it in any folder to count what is on disk right now: committed, uncommitted 
 - **Counts code, not noise**: generated files, lockfiles, minified bundles and data or docs languages are left out by default, and a note says what was skipped.
 - **Tests**: how much of the code lives in test files.
 - **Per folder, largest files and complexity** on request, plus **JSON** for scripts and agents.
-- **An interactive mode** (`--tui`) for digging in, while plain `loc` stays a quick check.
+- **An interactive mode** (`-t`, `--tui`) for digging in, while plain `loc` stays a quick check.
 - **Fast**: the Go standard library (8,000 files, 3 million lines) takes about 0.3 seconds on an Apple Silicon Mac; a project with 58,000 files including `node_modules` and a virtualenv (`loc -a`) takes 1.5 seconds.
 
 ## Usage
@@ -66,7 +66,7 @@ packs/app-pack-demo/src/tools.rs  Rust         1,227     1,159         0        
 
 ### Interactive mode
 
-`loc --tui [target]` opens a full-screen explorer for the same counts: browse folders like a file manager, filter and sort files, and change what is counted while you look. The other options (`-a`, `-g`, `-d`, `-x`) set its starting state.
+`loc --tui [target]` (or `-t`) opens a full-screen explorer for the same counts: browse folders like a file manager, filter and sort files, and change what is counted while you look. The other options (`-a`, `-g`, `-d`, `-x`) set its starting state.
 
 ![loc --tui junegunn/fzf in the Folders view: folders and files with share, lines, code, complexity and a language-mix bar, the selected row highlighted](docs/tui.png)
 
@@ -166,7 +166,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 | `--dirs[=N]` | Add a table per folder, N levels deep (default 1) |
 | `--top[=N]` | Add the N largest files with their complexity (default 10) |
 | `--sort=KEY` | Order `--top` by `code` (default), `lines` or `complexity` |
-| `--tui` | Explore interactively |
+| `-t`, `--tui` | Explore interactively |
 | `-j`, `--json` | Print JSON instead of tables |
 | `-h`, `--help` | Show all options with explanations and examples |
 

@@ -178,6 +178,8 @@ func TestRunErrors(t *testing.T) {
 		{"negative top", []string{"--top=-1"}, "want a positive number"},
 		{"number after flag without =", []string{"--top", "5"}, "write --top=5"},
 		{"unknown sort key", []string{"--sort=size"}, "--sort must be code, lines or complexity"},
+		{"tui with json", []string{"--tui", "--json"}, "can't be combined"},
+		{"short tui with json", []string{"-t", "-j"}, "can't be combined"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -233,7 +235,7 @@ func TestRunHelp(t *testing.T) {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
 			help := stderr.String()
-			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "--sort=KEY", "--tui", "NO_COLOR"} {
+			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "--sort=KEY", "-t, --tui", "NO_COLOR"} {
 				if !strings.Contains(help, want) {
 					t.Errorf("help is missing %q:\n%s", want, help)
 				}
