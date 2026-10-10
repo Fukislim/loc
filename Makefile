@@ -2,7 +2,7 @@ GO ?= go
 BIN := loc
 
 .DEFAULT_GOAL := help
-.PHONY: help check compile vet test run build install uninstall clean
+.PHONY: help check compile vet test run build install uninstall screenshots clean
 
 help:
 	@printf "Targets:\n"
@@ -11,6 +11,7 @@ help:
 	@printf "  build      Build ./$(BIN)\n"
 	@printf "  install    Install $(BIN) into \$$(go env GOBIN)\n"
 	@printf "  uninstall  Remove the installed $(BIN)\n"
+	@printf "  screenshots  Regenerate docs/*.png with tmux and freeze (run install first)\n"
 	@printf "  clean      Remove build output\n"
 
 compile:
@@ -35,6 +36,9 @@ install:
 
 uninstall:
 	rm -f "$$($(GO) env GOBIN)/$(BIN)" "$$($(GO) env GOPATH)/bin/$(BIN)"
+
+screenshots:
+	./docs/screenshots.sh
 
 clean:
 	rm -f $(BIN)
