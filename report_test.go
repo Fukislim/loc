@@ -95,11 +95,11 @@ func TestReadableColors(t *testing.T) {
 		language string
 		want     string
 	}{
-		{"Go", "\x1b[38;2;0;173;216mx\x1b[0m"},
-		{"Rust", "\x1b[38;2;222;165;132mx\x1b[0m"},
-		{"JSON", "\x1b[38;2;102;102;102mx\x1b[0m"},
-		{"Lua", "\x1b[38;2;96;96;176mx\x1b[0m"},
-		{"Unknown", "\x1b[38;2;139;148;158mx\x1b[0m"},
+		{"Go", "\x1b[38;2;0;173;216mx\x1b[39m"},
+		{"Rust", "\x1b[38;2;222;165;132mx\x1b[39m"},
+		{"JSON", "\x1b[38;2;102;102;102mx\x1b[39m"},
+		{"Lua", "\x1b[38;2;96;96;176mx\x1b[39m"},
+		{"Unknown", "\x1b[38;2;139;148;158mx\x1b[39m"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.language, func(t *testing.T) {

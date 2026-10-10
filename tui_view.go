@@ -13,6 +13,7 @@ const (
 	bold           = "\x1b[1m"
 	dim            = "\x1b[2m"
 	reverse        = "\x1b[7m"
+	selectedRow    = "\x1b[48;2;55;58;64m"
 	reset          = "\x1b[0m"
 )
 
@@ -234,19 +235,15 @@ func (m tuiModel) rowLine(r tuiRow, columns []column, nameWidth int, selected bo
 	if r.folder {
 		marker = "▸ "
 	}
-	if selected {
-		marker = ansi.Strip(marker)
-	}
 	cells := pad(shorten(r.name, nameWidth), nameWidth)
 	for _, c := range columns {
-		value := c.value(r)
-		if selected {
-			value = ansi.Strip(value)
-		}
-		cells += "  " + c.align(value)
+		cells += "  " + c.align(c.value(r))
 	}
 	line := " " + marker + cells
-	if selected {
+	switch {
+	case selected && m.color:
+		return selectedRow + pad(line, m.width) + reset
+	case selected:
 		return reverse + pad(line, m.width) + reset
 	}
 	return line

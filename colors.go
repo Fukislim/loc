@@ -72,7 +72,7 @@ const minLightness = 0.4
 
 func paint(language, text string) string {
 	r, g, b := readable(rgb(language))
-	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[0m", r, g, b, text)
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", r, g, b, text)
 }
 
 func rgb(language string) (r, g, b float64) {

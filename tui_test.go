@@ -212,3 +212,24 @@ func TestTUINarrowWindowKeepsTheMostUsefulColumns(t *testing.T) {
 		t.Errorf("Blanks should be the first column to go: %q", header)
 	}
 }
+
+func TestTUISelectedRowKeepsLanguageColors(t *testing.T) {
+	m := newTUIModel("demo", options{}, true)
+	m = update(t, update(t, m, tea.WindowSizeMsg{Width: 120, Height: 24}), loadedMsg{dir: "demo", files: tuiFiles})
+	m = press(t, m, "2")
+	selected := ""
+	for _, line := range strings.Split(m.View(), "\n") {
+		if strings.Contains(ansi.Strip(line), "crates/") {
+			selected = line
+		}
+	}
+	if !strings.HasPrefix(selected, selectedRow) {
+		t.Fatalf("selected row should start with the highlight background: %q", selected)
+	}
+	if !strings.Contains(selected, paint("Rust", "█")[:19]) {
+		t.Errorf("selected row lost the Rust color of its language bar: %q", selected)
+	}
+	if strings.Count(selected, reset) != 1 || !strings.HasSuffix(selected, reset) {
+		t.Errorf("a reset inside the row would end the highlight early: %q", selected)
+	}
+}
