@@ -21,6 +21,7 @@ type summary struct {
 	tests            stats
 	skippedGenerated int
 	skippedData      int
+	skippedExcluded  int
 }
 
 func summarize(files []fileCount, opts options) summary {

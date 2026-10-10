@@ -51,6 +51,7 @@ type jsonTests struct {
 type jsonSkipped struct {
 	GeneratedFiles int `json:"generated_files"`
 	DataFiles      int `json:"data_files"`
+	ExcludedFiles  int `json:"excluded_files"`
 }
 
 type jsonReport struct {
@@ -69,7 +70,7 @@ func renderJSON(w io.Writer, target string, s summary) error {
 		Languages: []jsonLanguage{},
 		Total:     toJSONStats(s.total),
 		Tests:     jsonTests{Share: share(s.tests.code, s.total.code), jsonStats: toJSONStats(s.tests)},
-		Skipped:   jsonSkipped{GeneratedFiles: s.skippedGenerated, DataFiles: s.skippedData},
+		Skipped:   jsonSkipped{GeneratedFiles: s.skippedGenerated, DataFiles: s.skippedData, ExcludedFiles: s.skippedExcluded},
 	}
 	for _, name := range s.languageNames() {
 		language := s.languages[name]

@@ -172,7 +172,7 @@ func TestRunErrors(t *testing.T) {
 	}{
 		{"missing local path", []string{"does-not-exist"}, "no such file or directory"},
 		{"too many targets", []string{"a", "b"}, "at most one target"},
-		{"unknown flag", []string{"-x"}, "flag provided but not defined"},
+		{"unknown flag", []string{"-q"}, "flag provided but not defined"},
 		{"zero folder depth", []string{"--dirs=0"}, "want a positive number"},
 		{"folder depth not a number", []string{"--dirs=deep"}, "want a positive number"},
 		{"negative top", []string{"--top=-1"}, "want a positive number"},
@@ -232,7 +232,7 @@ func TestRunHelp(t *testing.T) {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
 			help := stderr.String()
-			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "--dirs[=N]", "--top[=N]", "NO_COLOR"} {
+			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "NO_COLOR"} {
 				if !strings.Contains(help, want) {
 					t.Errorf("help is missing %q:\n%s", want, help)
 				}
@@ -327,5 +327,23 @@ func TestRunTop(t *testing.T) {
 	got := runLoc(t, "--top", dir)
 	if rows := strings.Count(got, "  Go  ") + strings.Count(got, "  Python  "); rows != 4 {
 		t.Errorf("--top lists %d files, want all 4 counted files (default limit 10):\n%s", rows, got)
+	}
+}
+
+func TestRunExclude(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n", "lib/notes.txt": "not code\n"})
+	git(t, dir, "init", "-q")
+
+	for _, args := range [][]string{{"-x", "lib", dir}, {dir, "--exclude=lib/"}, {"-x", "*.py", "-x", "lib", dir}} {
+		got := runLoc(t, args...)
+		if strings.Contains(got, "lib/") || !strings.Contains(got, "excluded file") {
+			t.Errorf("run(%v) did not exclude as expected:\n%s", args, got)
+		}
+	}
+	got := runLoc(t, "-x", "lib,*.py", dir)
+	if !regexp.MustCompile(`Total\s+100\.0%\s+1\s`).MatchString(got) || !strings.Contains(got, "Skipped  3 excluded files (-x) · 1 data and docs file (-d)") {
+		t.Errorf("expected only main.go to remain:\n%s", got)
 	}
 }

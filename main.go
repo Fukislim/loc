@@ -30,6 +30,10 @@ Options:
                     .gitattributes.
   -d, --data        Count data and docs languages too: JSON, YAML, TOML,
                     XML and Markdown. Left out by default, like on GitHub.
+  -x, --exclude PATTERNS
+                    Leave out files and folders. Comma-separated, or repeat
+                    -x. A name matches at any depth (evals, *.sql); a path
+                    matches from the root (crates/app-tui, crates/*/tests).
       --dirs[=N]    Add a table per folder, N levels deep (default 1), with
                     each folder's main language and language mix.
       --top[=N]     Add the N largest files by lines of code (default 10).
@@ -38,7 +42,8 @@ Options:
                     appear with --dirs and --top.
   -h, --help        Show this help.
 
-Options can go before or after the target. Use = for values: --top=5.
+Options can go before or after the target. --dirs and --top take an
+optional number, written with =: --top=5.
 
 What is counted:
   In a git repo: tracked files plus untracked files that .gitignore does
@@ -55,6 +60,7 @@ Examples:
   loc                       this folder
   loc -a ~/projects/webapp     include node_modules, .venv and other ignored files
   loc --dirs=2 --top=5      which folders and files are biggest
+  loc -x evals,'*.sql'      leave out the evals folder and SQL files
   loc junegunn/fzf -d       a GitHub repo, including Markdown and config files
   loc --json | jq '.languages[0].name'    the main language, for scripts
 `
@@ -73,6 +79,7 @@ type options struct {
 	dirs      int
 	top       int
 	json      bool
+	exclude   []string
 }
 
 type levelFlag struct {
@@ -119,6 +126,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	paths, excluded := withoutExcluded(paths, opts.exclude)
 	files, err := countFiles(root, paths)
 	if err != nil {
 		return err
@@ -127,6 +135,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		markLinguistGenerated(files, linguistMarked(root, paths))
 	}
 	s := summarize(files, opts)
+	s.skippedExcluded = excluded
 	if opts.json {
 		return renderJSON(stdout, target, s)
 	}
@@ -156,6 +165,9 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	}
 	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
 	flags.Var(levelFlag{&opts.top, 10}, "top", "")
+	for _, name := range []string{"x", "exclude"} {
+		flags.Var(patternsFlag{&opts.exclude}, name, "")
+	}
 	for _, name := range []string{"j", "json"} {
 		flags.BoolVar(&opts.json, name, false, "")
 	}

@@ -166,6 +166,9 @@ func writeNotes(b *strings.Builder, s summary) {
 	if s.skippedGenerated > 0 {
 		skipped = append(skipped, quantity(s.skippedGenerated, "generated file")+" (-g)")
 	}
+	if s.skippedExcluded > 0 {
+		skipped = append(skipped, quantity(s.skippedExcluded, "excluded file")+" (-x)")
+	}
 	if s.skippedData > 0 {
 		skipped = append(skipped, quantity(s.skippedData, "data and docs file")+" (-d)")
 	}

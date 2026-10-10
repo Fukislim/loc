@@ -42,6 +42,7 @@ loc junegunn/fzf                     # a public GitHub repo
 loc git@github.com:owner/repo.git    # any git URL, including SSH host aliases
 loc -a                               # everything on disk, ignoring .gitignore
 loc -g -d                            # include generated files and JSON/YAML/Markdown
+loc -x evals,'*.sql'                 # leave out the evals folder and all SQL files
 loc --dirs=2 --top=5                 # per folder, two levels deep, and the 5 largest files
 loc --json                           # machine-readable output
 loc --help                           # all options, explained
@@ -129,6 +130,7 @@ $ loc ~/projects/mytool --json --dirs --top=1
 - **With `-a` / `--all`**, every file on disk is walked: `.gitignore` is ignored and hidden files and folders are included, so `node_modules/`, `.venv/`, `target/` and other build output count too. Only the `.git` folder itself is skipped. The result is always a superset of the default.
 - **Generated files are skipped** unless you pass `-g` / `--generated`, and a note under the table says how many. A file counts as generated when it is a lockfile (`package-lock.json`, `pnpm-lock.yaml`, …), minified (`*.min.js`, `*.min.css`), has `Code generated`, `DO NOT EDIT`, `@generated` or `auto-generated` in its first five lines, or is marked `linguist-generated` or `linguist-vendored` in `.gitattributes`, the same markers GitHub's language bar respects. Folders like `vendor/` are not skipped by name; mark them in `.gitattributes` if they should not count.
 - **Data and docs languages are skipped** unless you pass `-d` / `--data`: JSON, YAML, TOML, XML and Markdown. Like GitHub's language bar, the default shows programming and markup languages only, so shares reflect code. The note under the table says how many files were left out.
+- **Excluded with `-x` / `--exclude`**: comma-separated patterns, or repeat `-x`. A plain name or glob matches any file or folder name at any depth (`evals`, `*.sql`, `test*`); a pattern with a `/` matches a path from the root (`crates/app-tui`, `crates/*/tests`). The note under the table counts excluded files, so a pattern that matches nothing is easy to spot.
 - Only files with a recognised language are counted, by extension or by name (`Makefile`, `Dockerfile`, `CMakeLists.txt`, …). Binary files, symlinks and submodules are skipped. See [`languages.go`](languages.go) for the list.
 
 ### Tests
@@ -157,7 +159,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 
 ## Configuration
 
-Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `--dirs[=N]`, `--top[=N]`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
+Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `-x PATTERNS` (leave files out), `--dirs[=N]`, `--top[=N]`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
 
 ## Development
 
