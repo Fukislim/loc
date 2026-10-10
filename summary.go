@@ -8,6 +8,12 @@ import (
 	"strings"
 )
 
+var sortKeys = map[string]func(stats) int{
+	"code":       func(s stats) int { return s.code },
+	"lines":      func(s stats) int { return s.lines },
+	"complexity": func(s stats) int { return s.complexity },
+}
+
 type folder struct {
 	stats
 	languages map[string]int
@@ -52,8 +58,9 @@ func summarize(files []fileCount, opts options) summary {
 			s.largest = append(s.largest, file)
 		}
 	}
+	key := sortKeys[opts.sort]
 	slices.SortFunc(s.largest, func(a, b fileCount) int {
-		return cmp.Or(cmp.Compare(b.code, a.code), strings.Compare(a.path, b.path))
+		return cmp.Or(cmp.Compare(key(b.stats), key(a.stats)), cmp.Compare(b.code, a.code), strings.Compare(a.path, b.path))
 	})
 	s.largest = s.largest[:min(opts.top, len(s.largest))]
 	return s

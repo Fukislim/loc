@@ -38,7 +38,11 @@ Options:
                     matches from the root (crates/app-tui, crates/*/tests).
       --dirs[=N]    Add a table per folder, N levels deep (default 1), with
                     each folder's main language and language mix.
-      --top[=N]     Add the N largest files by lines of code (default 10).
+      --top[=N]     Add the N largest files by lines of code (default 10),
+                    with each file's complexity: a count of branch points
+                    such as if, for, while, case, && and ||.
+      --sort=KEY    Order --top by code (default), lines or complexity.
+                    --sort=complexity finds refactoring candidates.
   -j, --json        Print JSON instead of tables, for scripts and agents.
                     Shares are percentages; folders and largest_files
                     appear with --dirs and --top.
@@ -62,6 +66,7 @@ Examples:
   loc                       this folder
   loc -a ~/projects/webapp     include node_modules, .venv and other ignored files
   loc --dirs=2 --top=5      which folders and files are biggest
+  loc --sort=complexity     the 10 most branch-heavy files
   loc -x evals,'*.sql'      leave out the evals folder and SQL files
   loc junegunn/fzf -d       a GitHub repo, including Markdown and config files
   loc --json | jq '.languages[0].name'    the main language, for scripts
@@ -82,6 +87,7 @@ type options struct {
 	top       int
 	json      bool
 	exclude   []string
+	sort      string
 }
 
 type levelFlag struct {
@@ -167,6 +173,7 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	}
 	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
 	flags.Var(levelFlag{&opts.top, 10}, "top", "")
+	flags.StringVar(&opts.sort, "sort", "code", "")
 	for _, name := range []string{"x", "exclude"} {
 		flags.Var(patternsFlag{&opts.exclude}, name, "")
 	}
@@ -185,6 +192,12 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 		targets = append(targets, flags.Arg(0))
 		args = flags.Args()[1:]
 	}
+	if _, ok := sortKeys[opts.sort]; !ok {
+		return "", options{}, fmt.Errorf("--sort must be code, lines or complexity, got %q", opts.sort)
+	}
+	if opts.top == 0 && sortSet(flags) {
+		opts.top = 10
+	}
 	switch len(targets) {
 	case 0:
 		return ".", opts, nil
@@ -193,6 +206,12 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	}
 	flags.Usage()
 	return "", options{}, errors.New("expected at most one target")
+}
+
+func sortSet(flags *flag.FlagSet) bool {
+	set := false
+	flags.Visit(func(f *flag.Flag) { set = set || f.Name == "sort" })
+	return set
 }
 
 func isTerminal(w io.Writer) bool {

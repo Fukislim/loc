@@ -89,6 +89,26 @@ crates/app-core/src/agent.rs            Rust         1,065     1,014         0  
 
 Values need `=`: write `--top=5`, not `--top 5`.
 
+### Complexity
+
+Every file gets a complexity score: the number of branch points on its code lines (`if`, `for`, `while`, `case`, `catch`, `&&`, `||`, plus language-specific ones such as Python's `elif`, Ruby's `unless` and Rust's match arms `=>`). Like [`scc`](https://github.com/boyter/scc)'s estimate it approximates cyclomatic complexity without parsing, so compare files within one language rather than across languages. Comments never count; keywords inside strings do.
+
+`--sort=complexity` orders `--top` by it, which surfaces refactoring candidates (`--sort` alone implies `--top`):
+
+```
+$ loc ~/projects/app --sort=complexity --top=4
+...
+File                                  Language     Lines      Code  Comments    Blanks  Complexity
+──────────────────────────────────────────────────────────────────────────────────────────────────
+crates/app-tui/src/app.rs            Rust           890       852         0        38         196
+crates/app-core/src/agent.rs         Rust         1,065     1,014         0        51         163
+crates/app-core/src/policy.rs        Rust           831       791         0        40         158
+packs/app-pack-demo/src/tools.rs  Rust         1,227     1,159         0        68         143
+──────────────────────────────────────────────────────────────────────────────────────────────────
+```
+
+JSON output includes `complexity` for every language, folder, file and the total.
+
 ### JSON for scripts and agents
 
 `-j` / `--json` prints the same data as JSON. Shares are percentages with one decimal; `folders` and `largest_files` appear only with `--dirs` and `--top`; `skipped` says what the defaults left out.
@@ -160,7 +180,7 @@ This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that
 
 ## Configuration
 
-Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `-x PATTERNS` (leave files out), `--dirs[=N]`, `--top[=N]`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
+Flags: `-a` (count ignored and hidden files), `-g` (count generated files), `-d` (count data and docs languages), `-x PATTERNS` (leave files out), `--dirs[=N]`, `--top[=N]`, `--sort=KEY`, `-j`, `-h`. Run `loc --help` for the full description. Set [`NO_COLOR`](https://no-color.org) to turn off the colored bar. Colors need a terminal with 24-bit color support (iTerm2, Ghostty, WezTerm, kitty, recent Terminal.app). Remote clones run with `GIT_TERMINAL_PROMPT=0`, so a missing or private repo fails fast instead of asking for a password; use an SSH URL for private repos.
 
 ## Development
 

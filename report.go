@@ -101,18 +101,19 @@ func (l layout) writeLargest(b *strings.Builder, files []fileCount) {
 		pathWidth = max(pathWidth, len(file.path))
 		languageWidth = max(languageWidth, len(file.language))
 	}
-	rule := strings.Repeat("─", l.marker+pathWidth+2+languageWidth+4*(l.numWidth+2)) + "\n"
+	widths := []int{l.numWidth, l.numWidth, l.numWidth, l.numWidth, len("Complexity")}
+	rule := strings.Repeat("─", l.marker+pathWidth+2+languageWidth+4*(l.numWidth+2)+len("  Complexity")) + "\n"
 	row := func(prefix, path, language string, numbers ...string) {
 		fmt.Fprintf(b, "%s%-*s  %-*s", prefix, pathWidth, path, languageWidth, language)
-		for _, n := range numbers {
-			fmt.Fprintf(b, "  %*s", l.numWidth, n)
+		for i, n := range numbers {
+			fmt.Fprintf(b, "  %*s", widths[i], n)
 		}
 		b.WriteString("\n")
 	}
-	row(l.indent(), "File", "Language", "Lines", "Code", "Comments", "Blanks")
+	row(l.indent(), "File", "Language", "Lines", "Code", "Comments", "Blanks", "Complexity")
 	b.WriteString(rule)
-	for _, file := range files {
-		row(l.dot(file.language), file.path, file.language, group(file.lines), group(file.code), group(file.comments), group(file.blanks))
+	for _, f := range files {
+		row(l.dot(f.language), f.path, f.language, group(f.lines), group(f.code), group(f.comments), group(f.blanks), group(f.complexity))
 	}
 	b.WriteString(rule)
 }

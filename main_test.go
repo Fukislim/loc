@@ -177,6 +177,7 @@ func TestRunErrors(t *testing.T) {
 		{"folder depth not a number", []string{"--dirs=deep"}, "want a positive number"},
 		{"negative top", []string{"--top=-1"}, "want a positive number"},
 		{"number after flag without =", []string{"--top", "5"}, "write --top=5"},
+		{"unknown sort key", []string{"--sort=size"}, "--sort must be code, lines or complexity"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -232,7 +233,7 @@ func TestRunHelp(t *testing.T) {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
 			help := stderr.String()
-			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "NO_COLOR"} {
+			for _, want := range []string{"loc [options] [target]", "-a, --all", "-g, --generated", "-d, --data", "-x, --exclude", "--dirs[=N]", "--top[=N]", "--sort=KEY", "NO_COLOR"} {
 				if !strings.Contains(help, want) {
 					t.Errorf("help is missing %q:\n%s", want, help)
 				}
@@ -309,11 +310,11 @@ func TestRunDirs(t *testing.T) {
 }
 
 const sampleLargest = `
-File              Language     Lines      Code  Comments    Blanks
-──────────────────────────────────────────────────────────────────
-lib/util_test.go  Go               3         2         0         1
-main.go           Go               4         2         1         1
-──────────────────────────────────────────────────────────────────
+File              Language     Lines      Code  Comments    Blanks  Complexity
+──────────────────────────────────────────────────────────────────────────────
+lib/util_test.go  Go               3         2         0         1           0
+main.go           Go               4         2         1         1           0
+──────────────────────────────────────────────────────────────────────────────
 `
 
 func TestRunTop(t *testing.T) {
@@ -382,5 +383,27 @@ func TestRunLongProseLinesAreNotMinified(t *testing.T) {
 	got := runLoc(t, "-d", dir)
 	if !strings.Contains(got, "Markdown") || strings.Contains(got, "generated") {
 		t.Errorf("long Markdown paragraphs were treated as minified:\n%s", got)
+	}
+}
+
+func TestRunSortByComplexity(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"long.go":    "package main\n\n" + strings.Repeat("var _ = 1\n", 9),
+		"branchy.go": "package main\n\nfunc f(a, b bool) {\n\tif a && b {\n\t\tfor {\n\t\t}\n\t}\n}\n",
+	})
+
+	byCode := runLoc(t, "--top", dir)
+	if strings.Index(byCode, "branchy.go") < strings.Index(byCode, "long.go") {
+		t.Errorf("--top should list long.go (more code) first:\n%s", byCode)
+	}
+	for _, args := range [][]string{{"--top", "--sort=complexity", dir}, {"--sort=complexity", dir}} {
+		got := runLoc(t, args...)
+		if !strings.Contains(got, "Complexity") || strings.Index(got, "branchy.go") > strings.Index(got, "long.go") {
+			t.Errorf("run(%v) should list branchy.go (complexity 3) first:\n%s", args, got)
+		}
+		if !regexp.MustCompile(`branchy\.go\s+Go\s+8\s+7\s+0\s+1\s+3\n`).MatchString(got) {
+			t.Errorf("run(%v) should show complexity 3 for branchy.go:\n%s", args, got)
+		}
 	}
 }

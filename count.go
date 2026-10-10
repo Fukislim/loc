@@ -13,7 +13,7 @@ import (
 )
 
 type stats struct {
-	files, lines, code, comments, blanks int
+	files, lines, code, comments, blanks, complexity int
 }
 
 func (s *stats) add(other stats) {
@@ -22,6 +22,7 @@ func (s *stats) add(other stats) {
 	s.code += other.code
 	s.comments += other.comments
 	s.blanks += other.blanks
+	s.complexity += other.complexity
 }
 
 type lineKind int
@@ -37,13 +38,15 @@ func countSource(data []byte, lang language) stats {
 	inBlock := false
 	for line := range bytes.Lines(data) {
 		s.lines++
-		switch classify(strings.TrimSpace(string(line)), lang, &inBlock) {
+		trimmed := strings.TrimSpace(string(line))
+		switch classify(trimmed, lang, &inBlock) {
 		case blankLine:
 			s.blanks++
 		case commentLine:
 			s.comments++
 		case codeLine:
 			s.code++
+			s.complexity += countBranches(trimmed, lang.branches)
 		}
 	}
 	return s

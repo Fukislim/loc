@@ -7,10 +7,11 @@ import (
 )
 
 type jsonLines struct {
-	Lines    int `json:"lines"`
-	Code     int `json:"code"`
-	Comments int `json:"comments"`
-	Blanks   int `json:"blanks"`
+	Lines      int `json:"lines"`
+	Code       int `json:"code"`
+	Comments   int `json:"comments"`
+	Blanks     int `json:"blanks"`
+	Complexity int `json:"complexity"`
 }
 
 type jsonStats struct {
@@ -94,7 +95,7 @@ func renderJSON(w io.Writer, target string, s summary) error {
 }
 
 func toJSONLines(s stats) jsonLines {
-	return jsonLines{Lines: s.lines, Code: s.code, Comments: s.comments, Blanks: s.blanks}
+	return jsonLines{Lines: s.lines, Code: s.code, Comments: s.comments, Blanks: s.blanks, Complexity: s.complexity}
 }
 
 func toJSONStats(s stats) jsonStats {
