@@ -111,11 +111,12 @@ func countFile(root, path string) (fileCount, bool, error) {
 	if isBinary(data) {
 		return fileCount{}, false, nil
 	}
+	s := countSource(data, lang)
 	return fileCount{
 		path:      path,
 		language:  lang.name,
-		generated: isGeneratedPath(path) || hasGeneratedHeader(data),
-		stats:     countSource(data, lang),
+		generated: isGeneratedPath(path) || hasGeneratedHeader(data) || looksMinified(lang, data, s.lines),
+		stats:     s,
 	}, true, nil
 }
 

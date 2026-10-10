@@ -8,7 +8,10 @@ import (
 	"strings"
 )
 
-const headerLines = 5
+const (
+	headerLines        = 5
+	minifiedLineLength = 255
+)
 
 var lockfiles = []string{"package-lock.json", "npm-shrinkwrap.json", "packages.lock.json", "pnpm-lock.yaml"}
 
@@ -17,6 +20,12 @@ var generatedMarkers = []string{"code generated", "do not edit", "@generated", "
 func isGeneratedPath(path string) bool {
 	name := strings.ToLower(filepath.Base(path))
 	return slices.Contains(lockfiles, name) || strings.Contains(name, ".min.")
+}
+
+var proseLanguages = []string{"Markdown", "TeX"}
+
+func looksMinified(lang language, data []byte, lines int) bool {
+	return !slices.Contains(proseLanguages, lang.name) && lines > 0 && len(data)/lines > minifiedLineLength
 }
 
 func hasGeneratedHeader(data []byte) bool {

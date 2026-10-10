@@ -25,7 +25,8 @@ Options:
   -a, --all         Count every file on disk: ignore .gitignore and include
                     hidden files and folders. Only .git itself is skipped.
   -g, --generated   Count generated and vendored files too: lockfiles,
-                    minified code, files whose first lines say "Code
+                    minified code (*.min.js, or lines averaging over 255
+                    characters), files whose first lines say "Code
                     generated", "DO NOT EDIT" or "@generated", and files
                     marked linguist-generated or linguist-vendored in
                     .gitattributes.

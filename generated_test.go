@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestIsGeneratedPath(t *testing.T) {
 	tests := []struct {
@@ -48,6 +51,32 @@ func TestHasGeneratedHeader(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := hasGeneratedHeader([]byte(tt.source)); got != tt.want {
 				t.Errorf("hasGeneratedHeader() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLooksMinified(t *testing.T) {
+	tests := []struct {
+		name  string
+		file  string
+		data  string
+		lines int
+		want  bool
+	}{
+		{"one long bundle line", "bundle.js", strings.Repeat("a", 300), 1, true},
+		{"long lines on average", "data.json", strings.Repeat(strings.Repeat("a", 299)+"\n", 3), 3, true},
+		{"normal code", "main.go", strings.Repeat(strings.Repeat("a", 40)+"\n", 100), 100, false},
+		{"one long line among many", "main.go", strings.Repeat("a", 1000) + strings.Repeat("\n", 50), 51, false},
+		{"empty file", "main.go", "", 0, false},
+		{"markdown paragraphs", "README.md", strings.Repeat("a", 300), 1, false},
+		{"tex paragraphs", "paper.tex", strings.Repeat("a", 300), 1, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lang, _ := detect(tt.file)
+			if got := looksMinified(lang, []byte(tt.data), tt.lines); got != tt.want {
+				t.Errorf("looksMinified() = %v, want %v", got, tt.want)
 			}
 		})
 	}
