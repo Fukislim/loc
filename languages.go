@@ -91,6 +91,8 @@ var languages = []language{
 	plain("JSON", ".json", ".jsonc"),
 }
 
+var dataLanguages = []string{"JSON", "Markdown", "TOML", "XML", "YAML"}
+
 var byExtension, byFilename = indexLanguages(languages)
 
 func indexLanguages(languages []language) (map[string]language, map[string]language) {

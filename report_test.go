@@ -56,7 +56,7 @@ func TestRenderWithColor(t *testing.T) {
 		{path: "script.py", language: "Python", stats: stats{files: 1, lines: 2, code: 1, comments: 1}},
 	}
 	var b strings.Builder
-	if err := render(&b, summarize(files, options{}), true); err != nil {
+	if err := render(&b, summarize(files, options{data: true}), true); err != nil {
 		t.Fatal(err)
 	}
 	got := b.String()

@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-const usage = `Usage: loc [-a] [-g] [target]
+const usage = `Usage: loc [-a] [-g] [-d] [target]
 
 Count lines of code, comments and blanks per language.
 
@@ -28,6 +28,8 @@ Options:
                minified code, files whose header says "Code generated",
                "DO NOT EDIT" or "@generated", and files marked
                linguist-generated or linguist-vendored in .gitattributes
+  -d, --data   also count data and docs languages: JSON, YAML, TOML,
+               XML and Markdown (left out by default, like on GitHub)
   -h, --help   show this help
 
 In a terminal, a colored bar shows each language's share.
@@ -44,6 +46,7 @@ func main() {
 type options struct {
 	all       bool
 	generated bool
+	data      bool
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
@@ -90,6 +93,9 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	}
 	for _, name := range []string{"g", "generated"} {
 		flags.BoolVar(&opts.generated, name, false, "")
+	}
+	for _, name := range []string{"d", "data"} {
+		flags.BoolVar(&opts.data, name, false, "")
 	}
 
 	var targets []string

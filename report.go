@@ -77,6 +77,9 @@ func writeNotes(b *strings.Builder, s summary) {
 	if s.skippedGenerated > 0 {
 		skipped = append(skipped, quantity(s.skippedGenerated, "generated file")+" (-g)")
 	}
+	if s.skippedData > 0 {
+		skipped = append(skipped, quantity(s.skippedData, "data and docs file")+" (-d)")
+	}
 	if len(skipped) > 0 {
 		fmt.Fprintf(b, "\nSkipped %s.\n", strings.Join(skipped, ", "))
 	}

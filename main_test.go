@@ -53,6 +53,16 @@ var sampleFiles = map[string]string{
 
 const sampleTable = `Language   Share     Files     Lines      Code  Comments    Blanks
 ──────────────────────────────────────────────────────────────────
+Go         75.0%         2         5         3         1         1
+Python     25.0%         1         2         1         1         0
+──────────────────────────────────────────────────────────────────
+Total     100.0%         3         7         4         2         1
+
+Skipped 1 data and docs file (-d).
+`
+
+const sampleTableWithData = `Language   Share     Files     Lines      Code  Comments    Blanks
+──────────────────────────────────────────────────────────────────
 Go         60.0%         2         5         3         1         1
 Markdown   20.0%         1         1         1         0         0
 Python     20.0%         1         2         1         1         0
@@ -68,6 +78,19 @@ func TestRunGitRepoRespectsGitignore(t *testing.T) {
 
 	if got := runLoc(t, dir); got != sampleTable {
 		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+}
+
+func TestRunDataIncludesDataAndDocsLanguages(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n"})
+	git(t, dir, "init", "-q")
+
+	for _, flag := range []string{"-d", "--data"} {
+		if got := runLoc(t, flag, dir); got != sampleTableWithData {
+			t.Errorf("%s output mismatch\ngot:\n%s\nwant:\n%s", flag, got, sampleTableWithData)
+		}
 	}
 }
 
@@ -159,11 +182,12 @@ func TestRunErrors(t *testing.T) {
 
 const allFilesTable = `Language   Share     Files     Lines      Code  Comments    Blanks
 ──────────────────────────────────────────────────────────────────
-Go         77.8%         4         9         7         1         1
-Markdown   11.1%         1         1         1         0         0
-Python     11.1%         1         2         1         1         0
+Go         87.5%         4         9         7         1         1
+Python     12.5%         1         2         1         1         0
 ──────────────────────────────────────────────────────────────────
-Total     100.0%         6        12         9         2         1
+Total     100.0%         5        11         8         2         1
+
+Skipped 1 data and docs file (-d).
 `
 
 func TestRunAllCountsIgnoredAndHiddenFiles(t *testing.T) {
@@ -197,7 +221,7 @@ func TestRunHelp(t *testing.T) {
 			if err := run([]string{arg}, &stdout, &stderr); err != nil {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
-			for _, want := range []string{"Usage: loc [-a] [-g] [target]", "-a, --all", ".gitignore", "NO_COLOR"} {
+			for _, want := range []string{"Usage: loc [-a] [-g] [-d] [target]", "-a, --all", ".gitignore", "NO_COLOR"} {
 				if !strings.Contains(stderr.String(), want) {
 					t.Errorf("help is missing %q:\n%s", want, stderr.String())
 				}
@@ -236,8 +260,8 @@ func TestRunSkipsGeneratedFiles(t *testing.T) {
 		t.Errorf("expected a note about 5 skipped files:\n%s", got)
 	}
 
-	got = runLoc(t, "-g", dir)
+	got = runLoc(t, "-g", "-d", dir)
 	if !regexp.MustCompile(`Total\s+100\.0%\s+6\s+8\s+7\s`).MatchString(got) || strings.Contains(got, "Skipped") {
-		t.Errorf("expected -g to count all 6 files:\n%s", got)
+		t.Errorf("expected -g -d to count all 6 files:\n%s", got)
 	}
 }

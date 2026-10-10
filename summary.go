@@ -1,9 +1,12 @@
 package main
 
+import "slices"
+
 type summary struct {
 	languages        map[string]stats
 	total            stats
 	skippedGenerated int
+	skippedData      int
 }
 
 func summarize(files []fileCount, opts options) summary {
@@ -11,6 +14,10 @@ func summarize(files []fileCount, opts options) summary {
 	for _, file := range files {
 		if file.generated && !opts.generated {
 			s.skippedGenerated++
+			continue
+		}
+		if !opts.data && slices.Contains(dataLanguages, file.language) {
+			s.skippedData++
 			continue
 		}
 		language := s.languages[file.language]
