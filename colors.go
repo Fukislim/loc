@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 )
 
@@ -67,11 +68,25 @@ var colors = map[string]string{
 	"Zsh":         "#89e051",
 }
 
+const minLightness = 0.4
+
 func paint(language, text string) string {
+	r, g, b := readable(rgb(language))
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[0m", r, g, b, text)
+}
+
+func rgb(language string) (r, g, b float64) {
 	hex, ok := colors[language]
 	if !ok {
 		hex = fallbackColor
 	}
-	rgb, _ := strconv.ParseUint(hex[1:], 16, 32)
-	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[0m", rgb>>16, rgb>>8&0xff, rgb&0xff, text)
+	value, _ := strconv.ParseUint(hex[1:], 16, 32)
+	return float64(value >> 16), float64(value >> 8 & 0xff), float64(value & 0xff)
+}
+
+func readable(r, g, b float64) (int, int, int) {
+	lightness := (0.2126*r + 0.7152*g + 0.0722*b) / 255
+	mix := max(0, (minLightness-lightness)/(1-lightness))
+	lighten := func(c float64) int { return int(math.Round(c + (255-c)*mix)) }
+	return lighten(r), lighten(g), lighten(b)
 }
