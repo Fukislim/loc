@@ -82,8 +82,9 @@ func isBinary(data []byte) bool {
 }
 
 type fileCount struct {
-	path     string
-	language string
+	path      string
+	language  string
+	generated bool
 	stats
 }
 
@@ -110,7 +111,12 @@ func countFile(root, path string) (fileCount, bool, error) {
 	if isBinary(data) {
 		return fileCount{}, false, nil
 	}
-	return fileCount{path: path, language: lang.name, stats: countSource(data, lang)}, true, nil
+	return fileCount{
+		path:      path,
+		language:  lang.name,
+		generated: isGeneratedPath(path) || hasGeneratedHeader(data),
+		stats:     countSource(data, lang),
+	}, true, nil
 }
 
 func countFiles(root string, paths []string) ([]fileCount, error) {

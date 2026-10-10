@@ -58,6 +58,7 @@ func render(w io.Writer, s summary, color bool) error {
 	}
 	b.WriteString(rule + strings.Repeat(" ", l.marker))
 	l.writeRow(&b, "Total", total)
+	writeNotes(&b, s)
 
 	_, err := io.WriteString(w, b.String())
 	return err
@@ -69,6 +70,23 @@ func (l layout) writeRow(b *strings.Builder, name string, s stats) {
 		fmt.Fprintf(b, "  %*s", l.numWidth, group(n))
 	}
 	b.WriteString("\n")
+}
+
+func writeNotes(b *strings.Builder, s summary) {
+	var skipped []string
+	if s.skippedGenerated > 0 {
+		skipped = append(skipped, quantity(s.skippedGenerated, "generated file")+" (-g)")
+	}
+	if len(skipped) > 0 {
+		fmt.Fprintf(b, "\nSkipped %s.\n", strings.Join(skipped, ", "))
+	}
+}
+
+func quantity(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return group(n) + " " + noun + "s"
 }
 
 func writeBar(b *strings.Builder, names []string, byLanguage map[string]stats, width int) {
