@@ -50,6 +50,23 @@ Rows are sorted by lines of code. Numbers use thousands separators.
 
 The colored bar and dots only appear when output goes to a terminal. When piped to a file or another program, or when `NO_COLOR` is set, `loc` prints the plain table with the Share column. A language with a very small share can get no bar cell at all, just like on GitHub; its percentage is still in the table.
 
+### Per folder
+
+`--dirs` adds a table per top-level folder; `--dirs=2` goes one level deeper, which shows each crate or package in a monorepo. Files in the root are grouped as `./`.
+
+```
+$ loc ~/projects/app --dirs=2
+...
+Folder                     Share     Files     Lines      Code  Comments    Blanks  Languages
+───────────────────────────────────────────────────────────────────────────────────────────────────
+crates/app-core/          12.2%        30    10,000     9,403         0       597  Rust 100.0%
+packs/app-pack-demo/   11.8%        35     9,671     9,092         0       579  Rust 100.0%
+crates/app-cli/           11.6%        48     9,470     8,886       167       417  Rust 100.0%
+evals/tb/                   5.6%        57     5,538     4,299       263       976  Python 79.0% +1
+```
+
+The last column shows the folder's main language, its share of that folder, and how many other languages it contains. In a terminal a small colored bar in front shows the full language mix.
+
 ## What gets counted
 
 - **Inside a git repo**, the file list comes from `git ls-files --cached --others --exclude-standard`: tracked files plus untracked files that `.gitignore` does not exclude. Files deleted from disk but still tracked are skipped.

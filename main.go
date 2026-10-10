@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 )
 
-const usage = `Usage: loc [-a] [-g] [-d] [target]
+const usage = `Usage: loc [-a] [-g] [-d] [--dirs[=N]] [target]
 
 Count lines of code, comments and blanks per language.
 
@@ -30,6 +31,8 @@ Options:
                linguist-generated or linguist-vendored in .gitattributes
   -d, --data   also count data and docs languages: JSON, YAML, TOML,
                XML and Markdown (left out by default, like on GitHub)
+  --dirs[=N]   add a table per folder, N levels deep (default 1), with
+               each folder's main language and language mix
   -h, --help   show this help
 
 In a terminal, a colored bar shows each language's share.
@@ -47,6 +50,34 @@ type options struct {
 	all       bool
 	generated bool
 	data      bool
+	dirs      int
+}
+
+type levelFlag struct {
+	value    *int
+	fallback int
+}
+
+func (f levelFlag) IsBoolFlag() bool { return true }
+
+func (f levelFlag) String() string {
+	if f.value == nil {
+		return ""
+	}
+	return strconv.Itoa(*f.value)
+}
+
+func (f levelFlag) Set(text string) error {
+	if text == "true" {
+		*f.value = f.fallback
+		return nil
+	}
+	n, err := strconv.Atoi(text)
+	if err != nil || n < 1 {
+		return fmt.Errorf("want a positive number, got %q", text)
+	}
+	*f.value = n
+	return nil
 }
 
 func run(args []string, stdout, stderr io.Writer) error {
@@ -97,6 +128,7 @@ func parseArgs(args []string, stderr io.Writer) (target string, opts options, er
 	for _, name := range []string{"d", "data"} {
 		flags.BoolVar(&opts.data, name, false, "")
 	}
+	flags.Var(levelFlag{&opts.dirs, 1}, "dirs", "")
 
 	var targets []string
 	for {

@@ -172,6 +172,8 @@ func TestRunErrors(t *testing.T) {
 		{"missing local path", []string{"does-not-exist"}, "no such file or directory"},
 		{"too many targets", []string{"a", "b"}, "at most one target"},
 		{"unknown flag", []string{"-x"}, "flag provided but not defined"},
+		{"zero folder depth", []string{"--dirs=0"}, "want a positive number"},
+		{"folder depth not a number", []string{"--dirs=deep"}, "want a positive number"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -226,7 +228,7 @@ func TestRunHelp(t *testing.T) {
 			if err := run([]string{arg}, &stdout, &stderr); err != nil {
 				t.Fatalf("run(%s): %v", arg, err)
 			}
-			for _, want := range []string{"Usage: loc [-a] [-g] [-d] [target]", "-a, --all", ".gitignore", "NO_COLOR"} {
+			for _, want := range []string{"Usage: loc [-a] [-g] [-d] [--dirs[=N]] [target]", "-a, --all", ".gitignore", "NO_COLOR"} {
 				if !strings.Contains(stderr.String(), want) {
 					t.Errorf("help is missing %q:\n%s", want, stderr.String())
 				}
@@ -268,5 +270,30 @@ func TestRunSkipsGeneratedFiles(t *testing.T) {
 	got = runLoc(t, "-g", "-d", dir)
 	if !regexp.MustCompile(`Total\s+100\.0%\s+6\s+8\s+7\s`).MatchString(got) || strings.Contains(got, "Skipped") {
 		t.Errorf("expected -g -d to count all 6 files:\n%s", got)
+	}
+}
+
+const sampleFolders = `
+Folder     Share     Files     Lines      Code  Comments    Blanks  Languages
+───────────────────────────────────────────────────────────────────────────────
+./         50.0%         2         6         3         2         1  Go 66.7% +1
+lib/       50.0%         2         4         3         0         1  Go 100.0%
+───────────────────────────────────────────────────────────────────────────────
+`
+
+func TestRunDirs(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, sampleFiles)
+	writeFiles(t, dir, map[string]string{".gitignore": "ignored/\n.hidden/\n"})
+	git(t, dir, "init", "-q")
+
+	for _, args := range [][]string{{"--dirs", dir}, {dir, "--dirs=1"}} {
+		got := runLoc(t, args...)
+		if !strings.Contains(got, sampleFolders) {
+			t.Errorf("run(%v) is missing the folder table\ngot:\n%s\nwant it to contain:\n%s", args, got, sampleFolders)
+		}
+	}
+	if got := runLoc(t, dir); strings.Contains(got, "Folder") {
+		t.Errorf("folder table shown without --dirs:\n%s", got)
 	}
 }

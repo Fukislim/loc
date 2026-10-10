@@ -1,9 +1,21 @@
 package main
 
-import "slices"
+import (
+	"cmp"
+	"maps"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+type folder struct {
+	stats
+	languages map[string]int
+}
 
 type summary struct {
 	languages        map[string]stats
+	folders          map[string]folder
 	total            stats
 	tests            stats
 	skippedGenerated int
@@ -12,6 +24,9 @@ type summary struct {
 
 func summarize(files []fileCount, opts options) summary {
 	s := summary{languages: map[string]stats{}}
+	if opts.dirs > 0 {
+		s.folders = map[string]folder{}
+	}
 	for _, file := range files {
 		if file.generated && !opts.generated {
 			s.skippedGenerated++
@@ -28,6 +43,46 @@ func summarize(files []fileCount, opts options) summary {
 		if isTestFile(file.path) {
 			s.tests.add(file.stats)
 		}
+		if s.folders != nil {
+			s.addToFolder(folderOf(file.path, opts.dirs), file)
+		}
 	}
 	return s
+}
+
+func (s summary) addToFolder(name string, file fileCount) {
+	f, ok := s.folders[name]
+	if !ok {
+		f.languages = map[string]int{}
+	}
+	f.add(file.stats)
+	f.languages[file.language] += file.code
+	s.folders[name] = f
+}
+
+func folderOf(path string, depth int) string {
+	parts := strings.Split(filepath.ToSlash(path), "/")
+	dirs := parts[:len(parts)-1]
+	if len(dirs) == 0 {
+		return "./"
+	}
+	return strings.Join(dirs[:min(depth, len(dirs))], "/") + "/"
+}
+
+func byCode[V any](m map[string]V, code func(V) int) []string {
+	return slices.SortedFunc(maps.Keys(m), func(a, b string) int {
+		return cmp.Or(cmp.Compare(code(m[b]), code(m[a])), strings.Compare(a, b))
+	})
+}
+
+func (s summary) languageNames() []string {
+	return byCode(s.languages, func(st stats) int { return st.code })
+}
+
+func (s summary) folderNames() []string {
+	return byCode(s.folders, func(f folder) int { return f.code })
+}
+
+func (f folder) languageNames() []string {
+	return byCode(f.languages, func(code int) int { return code })
 }

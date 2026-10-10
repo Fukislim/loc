@@ -4,20 +4,42 @@ import (
 	"cmp"
 	"fmt"
 	"io"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-const shareWidth = len("100.0%")
+const (
+	shareWidth   = len("100.0%")
+	miniBarWidth = 10
+)
 
 type layout struct {
+	color     bool
 	marker    int
 	nameWidth int
 	numWidth  int
 	totalCode int
+}
+
+func newLayout(s summary, color bool) layout {
+	l := layout{
+		color:     color,
+		nameWidth: len("Language"),
+		numWidth:  max(len("Comments"), len(group(s.total.lines))),
+		totalCode: s.total.code,
+	}
+	if color {
+		l.marker = utf8.RuneCountInString("● ")
+	}
+	for name := range s.languages {
+		l.nameWidth = max(l.nameWidth, len(name))
+	}
+	for name := range s.folders {
+		l.nameWidth = max(l.nameWidth, len(name))
+	}
+	return l
 }
 
 func (l layout) width() int {
@@ -25,51 +47,88 @@ func (l layout) width() int {
 }
 
 func render(w io.Writer, s summary, color bool) error {
-	byLanguage, total := s.languages, s.total
-	names := slices.SortedFunc(maps.Keys(byLanguage), func(a, b string) int {
-		return cmp.Or(cmp.Compare(byLanguage[b].code, byLanguage[a].code), strings.Compare(a, b))
-	})
-	l := layout{nameWidth: len("Language")}
-	for _, name := range names {
-		l.nameWidth = max(l.nameWidth, len(name))
-	}
-	l.numWidth = max(len("Comments"), len(group(total.lines)))
-	l.totalCode = total.code
-	if color {
-		l.marker = utf8.RuneCountInString("● ")
-	}
-	rule := strings.Repeat("─", l.width()) + "\n"
-
+	l := newLayout(s, color)
 	var b strings.Builder
-	if color && total.code > 0 {
-		writeBar(&b, names, byLanguage, l.width())
+	if color && s.total.code > 0 {
+		writeBar(&b, s, l.width())
 	}
-	b.WriteString(strings.Repeat(" ", l.marker))
-	fmt.Fprintf(&b, "%-*s  %*s", l.nameWidth, "Language", shareWidth, "Share")
-	for _, header := range []string{"Files", "Lines", "Code", "Comments", "Blanks"} {
-		fmt.Fprintf(&b, "  %*s", l.numWidth, header)
+	l.writeLanguages(&b, s)
+	if s.folders != nil {
+		b.WriteString("\n")
+		l.writeFolders(&b, s)
 	}
-	b.WriteString("\n" + rule)
-	for _, name := range names {
-		if color {
-			b.WriteString(paint(name, "●") + " ")
-		}
-		l.writeRow(&b, name, byLanguage[name])
-	}
-	b.WriteString(rule + strings.Repeat(" ", l.marker))
-	l.writeRow(&b, "Total", total)
 	writeNotes(&b, s)
-
 	_, err := io.WriteString(w, b.String())
 	return err
 }
 
-func (l layout) writeRow(b *strings.Builder, name string, s stats) {
-	fmt.Fprintf(b, "%-*s  %*s", l.nameWidth, name, shareWidth, percent(s.code, l.totalCode))
-	for _, n := range []int{s.files, s.lines, s.code, s.comments, s.blanks} {
-		fmt.Fprintf(b, "  %*s", l.numWidth, group(n))
+func (l layout) writeLanguages(b *strings.Builder, s summary) {
+	rule := strings.Repeat("─", l.width()) + "\n"
+	l.writeRow(b, l.indent(), "Language", "Share", []string{"Files", "Lines", "Code", "Comments", "Blanks"}, "")
+	b.WriteString(rule)
+	for _, name := range s.languageNames() {
+		l.writeStats(b, l.dot(name), name, s.languages[name], "")
+	}
+	b.WriteString(rule)
+	l.writeStats(b, l.indent(), "Total", s.total, "")
+}
+
+func (l layout) writeFolders(b *strings.Builder, s summary) {
+	names := s.folderNames()
+	mixes := make([]string, len(names))
+	mixWidth := len("Languages")
+	for i, name := range names {
+		var visible int
+		mixes[i], visible = l.languageMix(s.folders[name])
+		mixWidth = max(mixWidth, visible)
+	}
+	rule := strings.Repeat("─", l.width()+2+mixWidth) + "\n"
+	l.writeRow(b, l.indent(), "Folder", "Share", []string{"Files", "Lines", "Code", "Comments", "Blanks"}, "Languages")
+	b.WriteString(rule)
+	for i, name := range names {
+		l.writeStats(b, l.indent(), name, s.folders[name].stats, mixes[i])
+	}
+	b.WriteString(rule)
+}
+
+func (l layout) languageMix(f folder) (text string, visible int) {
+	names := f.languageNames()
+	main := names[0]
+	text = main + " " + percent(f.languages[main], f.code)
+	if len(names) > 1 {
+		text += fmt.Sprintf(" +%d", len(names)-1)
+	}
+	if !l.color {
+		return text, len(text)
+	}
+	return miniBar(names, f.languages) + " " + text, miniBarWidth + 1 + len(text)
+}
+
+func (l layout) writeStats(b *strings.Builder, prefix, name string, s stats, extra string) {
+	numbers := []string{group(s.files), group(s.lines), group(s.code), group(s.comments), group(s.blanks)}
+	l.writeRow(b, prefix, name, percent(s.code, l.totalCode), numbers, extra)
+}
+
+func (l layout) writeRow(b *strings.Builder, prefix, name, share string, numbers []string, extra string) {
+	fmt.Fprintf(b, "%s%-*s  %*s", prefix, l.nameWidth, name, shareWidth, share)
+	for _, n := range numbers {
+		fmt.Fprintf(b, "  %*s", l.numWidth, n)
+	}
+	if extra != "" {
+		b.WriteString("  " + extra)
 	}
 	b.WriteString("\n")
+}
+
+func (l layout) dot(language string) string {
+	if !l.color {
+		return ""
+	}
+	return paint(language, "●") + " "
+}
+
+func (l layout) indent() string {
+	return strings.Repeat(" ", l.marker)
 }
 
 func writeNotes(b *strings.Builder, s summary) {
@@ -110,17 +169,34 @@ func quantity(n int, noun string) string {
 	return group(n) + " " + noun + "s"
 }
 
-func writeBar(b *strings.Builder, names []string, byLanguage map[string]stats, width int) {
-	codes := make([]int, len(names))
-	for i, name := range names {
-		codes[i] = byLanguage[name].code
+func writeBar(b *strings.Builder, s summary, width int) {
+	codes := map[string]int{}
+	for name, language := range s.languages {
+		codes[name] = language.code
 	}
-	for i, cells := range barCells(codes, width) {
+	b.WriteString(stackedBar(s.languageNames(), codes, width) + "\n\n")
+}
+
+func miniBar(names []string, codes map[string]int) string {
+	bar := stackedBar(names, codes, miniBarWidth)
+	if bar == "" {
+		return strings.Repeat(" ", miniBarWidth)
+	}
+	return bar
+}
+
+func stackedBar(names []string, codes map[string]int, width int) string {
+	amounts := make([]int, len(names))
+	for i, name := range names {
+		amounts[i] = codes[name]
+	}
+	var b strings.Builder
+	for i, cells := range barCells(amounts, width) {
 		if cells > 0 {
 			b.WriteString(paint(names[i], strings.Repeat("█", cells)))
 		}
 	}
-	b.WriteString("\n\n")
+	return b.String()
 }
 
 func barCells(amounts []int, width int) []int {
