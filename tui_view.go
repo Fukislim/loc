@@ -277,7 +277,11 @@ func (m tuiModel) footerLine() string {
 	case '/':
 		return " " + bold + "filter files:" + reset + " " + m.filter + "█   " + dim + "enter keep · esc close" + reset
 	case 'x':
-		return " " + bold + "exclude:" + reset + " " + m.input + "█   " + dim + "names, globs or paths, comma-separated · enter apply · esc cancel" + reset
+		hint := dim + "names, globs or paths, comma-separated · enter apply · esc cancel" + reset
+		if m.inputErr != nil {
+			hint = bold + m.inputErr.Error() + reset
+		}
+		return " " + bold + "exclude:" + reset + " " + m.input + "█   " + hint
 	}
 	hints := []string{"? help", "q quit", "↑↓ move", "enter open", "⌫ back", "tab view", "s sort", "/ filter", "a g d x toggle"}
 	return " " + dim + strings.Join(hints, "  ") + reset
@@ -310,6 +314,5 @@ func shorten(name string, width int) string {
 	if ansi.StringWidth(name) <= width {
 		return name
 	}
-	runes := []rune(name)
-	return "…" + string(runes[len(runes)-width+1:])
+	return "…" + ansi.TruncateLeft(name, ansi.StringWidth(name)-width+1, "")
 }

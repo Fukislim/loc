@@ -63,6 +63,7 @@ type tuiModel struct {
 
 	input     string
 	inputMode rune
+	inputErr  error
 	help      bool
 
 	width, height int
@@ -183,6 +184,9 @@ func (m tuiModel) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.recount()
 		return m, nil
 	case "a":
+		if m.loading {
+			return m, nil
+		}
 		m.opts.all = !m.opts.all
 		m.loading = true
 		return m, m.load()
@@ -214,16 +218,18 @@ func (m *tuiModel) handleInput(key tea.KeyMsg) {
 	if m.inputMode == '/' {
 		text = &m.filter
 	}
+	m.inputErr = nil
 	switch key.Type {
 	case tea.KeyEsc:
 		m.inputMode = 0
 	case tea.KeyEnter:
 		if m.inputMode == 'x' {
 			var patterns []string
-			if err := (patternsFlag{&patterns}).Set(m.input); err == nil {
-				m.opts.exclude = patterns
-				m.recount()
+			if m.inputErr = (patternsFlag{&patterns}).Set(m.input); m.inputErr != nil {
+				return
 			}
+			m.opts.exclude = patterns
+			m.recount()
 		}
 		m.inputMode = 0
 	case tea.KeyBackspace:

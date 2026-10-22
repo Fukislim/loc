@@ -154,6 +154,17 @@ func TestTUIExcludePatterns(t *testing.T) {
 	}
 }
 
+func TestTUIBadExcludePatternStaysOpenWithAnError(t *testing.T) {
+	m := press(t, loadedModel(t), "x", "[", "enter")
+	if m.inputMode != 'x' || !strings.Contains(ansi.Strip(m.View()), `bad pattern "["`) {
+		t.Fatalf("a bad pattern should keep the input open and say why:\n%s", ansi.Strip(m.View()))
+	}
+	m = press(t, m, "backspace", "e", "v", "a", "l", "s", "enter")
+	if m.inputMode != 0 || !slices.Equal(m.opts.exclude, []string{"evals"}) || strings.Contains(m.View(), "bad pattern") {
+		t.Errorf("a fixed pattern should apply and clear the error, exclude = %v", m.opts.exclude)
+	}
+}
+
 func TestTUIQuitAndHelp(t *testing.T) {
 	m := press(t, loadedModel(t), "?")
 	if !m.help || !strings.Contains(ansi.Strip(m.View()), "Shape the count") {
@@ -231,5 +242,26 @@ func TestTUISelectedRowKeepsLanguageColors(t *testing.T) {
 	}
 	if strings.Count(selected, reset) != 1 || !strings.HasSuffix(selected, reset) {
 		t.Errorf("a reset inside the row would end the highlight early: %q", selected)
+	}
+}
+
+func TestTUIShortensWideNamesToFit(t *testing.T) {
+	m := update(t, newTUIModel("demo", options{}, false), tea.WindowSizeMsg{Width: 100, Height: 24})
+	m = press(t, update(t, m, loadedMsg{dir: "demo", files: []fileCount{file("文档文档文档文档文档文档文档文档.go", "Go", 10, 1)}}), "3")
+	for _, line := range strings.Split(m.View(), "\n") {
+		if w := ansi.StringWidth(line); w > 100 {
+			t.Errorf("line is %d wide: %q", w, ansi.Strip(line))
+		}
+	}
+	if !strings.Contains(m.View(), "档文档.go") {
+		t.Errorf("the wide name should be shortened from the left:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+func TestTUIIgnoresAllToggleWhileCounting(t *testing.T) {
+	m := newTUIModel("demo", options{}, false)
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if next.(tuiModel).opts.all || cmd != nil {
+		t.Error("pressing a while counting should not start a second count")
 	}
 }
