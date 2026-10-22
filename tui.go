@@ -97,7 +97,7 @@ func (m tuiModel) load() tea.Cmd {
 		cleanup := func() {}
 		if dir == "" {
 			var err error
-			if dir, cleanup, err = resolve(target); err != nil {
+			if dir, cleanup, err = resolve(target, io.Discard); err != nil {
 				return loadedMsg{cleanup: cleanup, err: err}
 			}
 		}

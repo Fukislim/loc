@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 )
 
 const usage = `loc counts lines of code, comments and blanks per language.
@@ -136,11 +138,19 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if opts.tui {
 		return runTUI(target, opts, stdout)
 	}
-	dir, cleanup, err := resolve(target)
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(interrupts)
+	dir, cleanup, err := resolve(target, stderr)
 	defer cleanup()
 	if err != nil {
 		return err
 	}
+	go func() {
+		<-interrupts
+		cleanup()
+		os.Exit(130)
+	}()
 	files, err := collect(dir, opts.all, opts.exclude)
 	if err != nil {
 		return err

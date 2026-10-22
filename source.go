@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -44,7 +46,7 @@ func isRemote(target string) bool {
 	return strings.Contains(target, ":") || githubShorthand.MatchString(target)
 }
 
-func resolve(target string) (dir string, cleanup func(), err error) {
+func resolve(target string, progress io.Writer) (dir string, cleanup func(), err error) {
 	noop := func() {}
 	if _, err := os.Stat(target); err == nil {
 		return target, noop, nil
@@ -61,6 +63,11 @@ func resolve(target string) (dir string, cleanup func(), err error) {
 		return "", noop, err
 	}
 	cleanup = func() { os.RemoveAll(dir) }
+	name := url
+	if branch != "" {
+		name += " at " + branch
+	}
+	fmt.Fprintln(progress, "loc: cloning", name)
 	args := []string{"-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1"}
 	if branch != "" {
 		args = append(args, "--branch", branch)
@@ -71,10 +78,7 @@ func resolve(target string) (dir string, cleanup func(), err error) {
 	clone.Stderr = &gitErrors
 	if err := clone.Run(); err != nil {
 		cleanup()
-		if branch != "" {
-			url += " at " + branch
-		}
-		return "", noop, fmt.Errorf("cloning %s: %s", url, cloneError(gitErrors.String(), err))
+		return "", noop, fmt.Errorf("cloning %s: %s", name, cloneError(gitErrors.String(), err))
 	}
 	return dir, cleanup, nil
 }
@@ -89,6 +93,9 @@ func cloneError(gitErrors string, err error) string {
 }
 
 func listFiles(target string, all bool) (root string, paths []string, err error) {
+	if target, err = filepath.EvalSymlinks(target); err != nil {
+		return "", nil, err
+	}
 	info, err := os.Stat(target)
 	if err != nil {
 		return "", nil, err
@@ -138,6 +145,9 @@ func gitFiles(root string) ([]string, error) {
 func walkFiles(root string, skip func(name string) bool) ([]string, error) {
 	var files []string
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrPermission) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}

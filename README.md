@@ -6,7 +6,7 @@ Count lines of code, comments and blanks per language — fast, local and offlin
 
 ![loc counting the fzf repository: a stacked language bar in GitHub colors above a table of languages with their share, files, lines, code, comments and blanks](docs/loc.png)
 
-Run it in any folder to count what is on disk right now: committed, uncommitted and untracked files alike, nothing needs to be pushed. Point it at a GitHub repo, optionally with `@branch` or `@tag`, and it makes a shallow clone into a temporary folder, counts it, and removes the clone.
+Run it in any folder to count what is on disk right now: committed, uncommitted and untracked files alike, nothing needs to be pushed. Point it at a GitHub repo, optionally with `@branch` or `@tag`, and it makes a shallow clone into a temporary folder (and says so on stderr), counts it, and removes the clone.
 
 - **Share and a language bar** like GitHub's: each language's part of all code, in GitHub's language colors (dark ones lightened so they stay readable on dark terminals).
 - **Counts code, not noise**: generated files, lockfiles, minified bundles and data or docs languages are left out by default, and a note says what was skipped.
@@ -127,7 +127,7 @@ $ loc ~/projects/mytool --json --dirs --top=1
 - **Generated files are skipped** unless you pass `-g` / `--generated`. A file counts as generated when it is a lockfile (`package-lock.json`, `pnpm-lock.yaml`, …), minified (`*.min.js`, `*.min.css`, or any code file whose lines average more than 255 characters, as `scc` does; Markdown and TeX are exempt because one-line paragraphs are normal there), has `Code generated`, `DO NOT EDIT`, `@generated` or `auto-generated` in its first five lines, or is marked `linguist-generated` or `linguist-vendored` in `.gitattributes`, the same markers GitHub's language bar respects. Folders like `vendor/` are not skipped by name; mark them in `.gitattributes` if they should not count.
 - **Data and docs languages are skipped** unless you pass `-d` / `--data`: JSON, YAML, TOML, XML and Markdown. Like GitHub's language bar, the default shows programming and markup languages only, so shares reflect code.
 - **Excluded with `-x` / `--exclude`**: comma-separated patterns, or repeat `-x`. A plain name or glob matches any file or folder name at any depth (`evals`, `*.sql`, `test*`); a pattern with a `/` matches a path from the root (`crates/app-tui`, `crates/*/tests`).
-- Only files with a recognised language are counted, by extension or by name (`Makefile`, `Dockerfile`, `CMakeLists.txt`, …). Binary files, symlinks and submodules are skipped. See [`languages.go`](languages.go) for the list.
+- Only files with a recognised language are counted, by extension or by name (`Makefile`, `Dockerfile`, `CMakeLists.txt`, …). Binary files, files you can't read, symlinks inside the target and submodules are skipped. See [`languages.go`](languages.go) for the list.
 
 The **Skipped** note under the table counts generated, data and docs, and excluded files, so a pattern that matches nothing is easy to spot.
 

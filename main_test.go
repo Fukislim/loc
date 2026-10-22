@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -152,8 +154,52 @@ func TestRunClonesRemoteRepository(t *testing.T) {
 	git(t, origin, "add", ".")
 	git(t, origin, "commit", "-q", "-m", "init")
 
-	if got := runLoc(t, "file://"+origin); got != sampleTable {
+	var stdout, stderr bytes.Buffer
+	if err := run([]string{"file://" + origin}, &stdout, &stderr); err != nil {
+		t.Fatal(err)
+	}
+	if got := stdout.String(); got != sampleTable {
 		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	}
+	if want := "loc: cloning file://" + origin + "\n"; stderr.String() != want {
+		t.Errorf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
+func TestRunSkipsUnreadableFilesAndFolders(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"main.go": "package main\n", "locked.go": "package main\n", "locked/x.go": "package x\n"})
+	for _, name := range []string{"locked.go", "locked"} {
+		path := filepath.Join(dir, name)
+		if err := os.Chmod(path, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(path, 0o755) })
+	}
+	for _, args := range [][]string{{dir}, {"-a", dir}} {
+		if got := runLoc(t, args...); !strings.Contains(got, "Total     100.0%         1         1         1") {
+			t.Errorf("loc %v should count only main.go:\n%s", args, got)
+		}
+	}
+}
+
+func TestRunFollowsSymlinkedTarget(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"real/main.go": "package main\n"})
+	links := t.TempDir()
+	for _, name := range []string{"folder", "file.go"} {
+		target := filepath.Join(dir, "real")
+		if name == "file.go" {
+			target = filepath.Join(target, "main.go")
+		}
+		if err := os.Symlink(target, filepath.Join(links, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, args := range [][]string{{filepath.Join(links, "folder")}, {"-a", filepath.Join(links, "folder")}, {filepath.Join(links, "file.go")}} {
+		if got := runLoc(t, args...); !strings.Contains(got, "Total     100.0%         1         1         1") {
+			t.Errorf("loc %v should count main.go through the link:\n%s", args, got)
+		}
 	}
 }
 
@@ -349,6 +395,71 @@ func TestRunExclude(t *testing.T) {
 	got := runLoc(t, "-x", "lib,*.py", dir)
 	if !regexp.MustCompile(`Total\s+100\.0%\s+1\s`).MatchString(got) || !strings.Contains(got, "Skipped  3 excluded files (-x) · 1 data and docs file (-d)") {
 		t.Errorf("expected only main.go to remain:\n%s", got)
+	}
+}
+
+func TestRunExcludeCountsOnlyFilesTheTUIWouldCount(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"main.go": "package main\n", "evals/a.go": "package a\n", "evals/gone.go": "package a\n"})
+	if err := os.Symlink("a.go", filepath.Join(dir, "evals", "link.go")); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "init", "-q")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "init")
+	if err := os.Remove(filepath.Join(dir, "evals", "gone.go")); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runLoc(t, "-x", "evals", dir); !strings.Contains(got, "Skipped  1 excluded file (-x)") {
+		t.Errorf("only evals/a.go should count as excluded:\n%s", got)
+	}
+	files, err := collect(dir, false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := summarize(files, options{exclude: []string{"evals"}, sort: "code"}).skippedExcluded; n != 1 {
+		t.Errorf("the TUI counts %d excluded files, want 1", n)
+	}
+}
+
+func TestRunInterruptedCloneLeavesNoTempFolder(t *testing.T) {
+	origin := t.TempDir()
+	writeFiles(t, origin, sampleFiles)
+	git(t, origin, "init", "-q")
+	git(t, origin, "add", ".")
+	git(t, origin, "commit", "-q", "-m", "init")
+	bins := t.TempDir()
+	if out, err := exec.Command("go", "build", "-o", filepath.Join(bins, "loc"), ".").CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slowGit := "#!/bin/sh\ncase \"$*\" in *clone*) sleep 1 ;; esac\nexec " + realGit + " \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(bins, "git"), []byte(slowGit), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, group := range []bool{true, false} {
+		tmp := t.TempDir()
+		cmd := exec.Command(filepath.Join(bins, "loc"), "file://"+origin)
+		cmd.Env = append(os.Environ(), "TMPDIR="+tmp, "PATH="+bins+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(300 * time.Millisecond)
+		pid := cmd.Process.Pid
+		if group {
+			pid = -pid
+		}
+		syscall.Kill(pid, syscall.SIGINT)
+		cmd.Wait()
+		if left, _ := filepath.Glob(filepath.Join(tmp, "loc-*")); len(left) > 0 {
+			t.Errorf("interrupt (whole process group: %v) left %v behind", group, left)
+		}
 	}
 }
 

@@ -96,12 +96,9 @@ func countFile(root, path string, exclude []string) (fileCount, bool, error) {
 	if !ok {
 		return fileCount{}, false, nil
 	}
-	if isExcluded(path, exclude) {
-		return fileCount{path: path, language: lang.name}, true, nil
-	}
 	full := filepath.Join(root, path)
 	info, err := os.Lstat(full)
-	if errors.Is(err, fs.ErrNotExist) {
+	if unreadable(err) {
 		return fileCount{}, false, nil
 	}
 	if err != nil {
@@ -110,7 +107,13 @@ func countFile(root, path string, exclude []string) (fileCount, bool, error) {
 	if !info.Mode().IsRegular() {
 		return fileCount{}, false, nil
 	}
+	if isExcluded(path, exclude) {
+		return fileCount{path: path, language: lang.name}, true, nil
+	}
 	data, err := os.ReadFile(full)
+	if unreadable(err) {
+		return fileCount{}, false, nil
+	}
 	if err != nil {
 		return fileCount{}, false, err
 	}
@@ -124,6 +127,10 @@ func countFile(root, path string, exclude []string) (fileCount, bool, error) {
 		generated: isGeneratedPath(path) || hasGeneratedHeader(data) || looksMinified(lang, data, s.lines),
 		stats:     s,
 	}, true, nil
+}
+
+func unreadable(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission)
 }
 
 func countFiles(root string, paths, exclude []string) ([]fileCount, error) {
