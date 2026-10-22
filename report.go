@@ -270,10 +270,7 @@ func barCells(amounts []int, width int) []int {
 }
 
 func percent(part, total int) string {
-	if total == 0 {
-		return "0.0%"
-	}
-	return strconv.FormatFloat(float64(part)*100/float64(total), 'f', 1, 64) + "%"
+	return strconv.FormatFloat(share(part, total), 'f', 1, 64) + "%"
 }
 
 func group(n int) string {

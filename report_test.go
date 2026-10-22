@@ -39,6 +39,7 @@ func TestPercent(t *testing.T) {
 		{1, 3, "33.3%"},
 		{5, 5, "100.0%"},
 		{0, 0, "0.0%"},
+		{1, 16, "6.3%"},
 	}
 	for _, tt := range tests {
 		if got := percent(tt.part, tt.total); got != tt.want {
