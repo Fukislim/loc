@@ -58,7 +58,10 @@ func summarize(files []fileCount, opts options) summary {
 			s.tests.add(file.stats)
 		}
 		if s.folders != nil {
-			s.addToFolder(folderOf(file.path, opts.dirs), file)
+			name := folderOf(file.path, opts.dirs)
+			f := s.folders[name]
+			f.addFile(file)
+			s.folders[name] = f
 		}
 		if opts.top > 0 {
 			s.largest = append(s.largest, file)
@@ -70,12 +73,6 @@ func summarize(files []fileCount, opts options) summary {
 	})
 	s.largest = s.largest[:min(opts.top, len(s.largest))]
 	return s
-}
-
-func (s summary) addToFolder(name string, file fileCount) {
-	f := s.folders[name]
-	f.addFile(file)
-	s.folders[name] = f
 }
 
 func (f *folder) addFile(file fileCount) {
