@@ -159,7 +159,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if opts.json {
 		return renderJSON(stdout, target, s)
 	}
-	return render(stdout, s, isTerminal(stdout) && os.Getenv("NO_COLOR") == "")
+	return render(stdout, s, isTerminal(stdout) && os.Getenv("NO_COLOR") == "" && enableColors(stdout))
 }
 
 func collect(dir string, all bool, exclude []string) ([]fileCount, error) {
