@@ -302,8 +302,9 @@ func (m tuiModel) buildRows() []tuiRow {
 	case filesView:
 		filter := strings.ToLower(m.filter)
 		for _, f := range m.summary.files {
-			if (m.language == "" || f.language == m.language) && strings.Contains(strings.ToLower(f.path), filter) {
-				rows = append(rows, tuiRow{name: filepath.ToSlash(f.path), language: f.language, folder: folder{stats: f.stats}})
+			name := filepath.ToSlash(f.path)
+			if (m.language == "" || f.language == m.language) && strings.Contains(strings.ToLower(name), filter) {
+				rows = append(rows, tuiRow{name: name, language: f.language, folder: folder{stats: f.stats}})
 			}
 		}
 	}

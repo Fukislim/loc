@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"math"
+	"path/filepath"
 )
 
 type jsonLines struct {
@@ -86,7 +87,7 @@ func renderJSON(w io.Writer, target string, s summary) error {
 		report.Folders = append(report.Folders, folder)
 	}
 	for _, file := range s.largest {
-		report.LargestFiles = append(report.LargestFiles, jsonFile{Path: file.path, Language: file.language, jsonLines: toJSONLines(file.stats)})
+		report.LargestFiles = append(report.LargestFiles, jsonFile{Path: filepath.ToSlash(file.path), Language: file.language, jsonLines: toJSONLines(file.stats)})
 	}
 
 	encoder := json.NewEncoder(w)

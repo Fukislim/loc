@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -102,7 +103,7 @@ func (l layout) writeFolders(b *strings.Builder, s summary) {
 func (l layout) writeLargest(b *strings.Builder, files []fileCount) {
 	pathWidth, languageWidth := len("File"), len("Language")
 	for _, file := range files {
-		pathWidth = max(pathWidth, len(file.path))
+		pathWidth = max(pathWidth, len(filepath.ToSlash(file.path)))
 		languageWidth = max(languageWidth, len(file.language))
 	}
 	widths := []int{l.numWidth, l.numWidth, l.numWidth, l.numWidth, len("Complexity")}
@@ -121,7 +122,7 @@ func (l layout) writeLargest(b *strings.Builder, files []fileCount) {
 	row(l.indent(), "File", "Language", "Lines", "Code", "Comments", "Blanks", "Complexity")
 	b.WriteString(rule)
 	for _, f := range files {
-		row(l.dot(f.language), f.path, f.language, group(f.lines), group(f.code), group(f.comments), group(f.blanks), group(f.complexity))
+		row(l.dot(f.language), filepath.ToSlash(f.path), f.language, group(f.lines), group(f.code), group(f.comments), group(f.blanks), group(f.complexity))
 	}
 	b.WriteString(rule)
 }

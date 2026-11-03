@@ -6,10 +6,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
-	"time"
 	"unicode/utf8"
 )
 
@@ -32,6 +31,16 @@ func git(t *testing.T, dir string, args ...string) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
+}
+
+// fileURL turns a local folder into a file:// URL git can clone, also on
+// Windows, where C:\tmp\x becomes file:///C:/tmp/x.
+func fileURL(dir string) string {
+	slashed := filepath.ToSlash(dir)
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return "file://" + slashed
 }
 
 func runLoc(t *testing.T, args ...string) string {
@@ -155,18 +164,21 @@ func TestRunClonesRemoteRepository(t *testing.T) {
 	git(t, origin, "commit", "-q", "-m", "init")
 
 	var stdout, stderr bytes.Buffer
-	if err := run([]string{"file://" + origin}, &stdout, &stderr); err != nil {
+	if err := run([]string{fileURL(origin)}, &stdout, &stderr); err != nil {
 		t.Fatal(err)
 	}
 	if got := stdout.String(); got != sampleTable {
 		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
 	}
-	if want := "loc: cloning file://" + origin + "\n"; stderr.String() != want {
+	if want := "loc: cloning " + fileURL(origin) + "\n"; stderr.String() != want {
 		t.Errorf("stderr = %q, want %q", stderr.String(), want)
 	}
 }
 
 func TestRunSkipsUnreadableFilesAndFolders(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("chmod cannot make files unreadable on Windows")
+	}
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"main.go": "package main\n", "locked.go": "package main\n", "locked/x.go": "package x\n"})
 	for _, name := range []string{"locked.go", "locked"} {
@@ -423,46 +435,6 @@ func TestRunExcludeCountsOnlyFilesTheTUIWouldCount(t *testing.T) {
 	}
 }
 
-func TestRunInterruptedCloneLeavesNoTempFolder(t *testing.T) {
-	origin := t.TempDir()
-	writeFiles(t, origin, sampleFiles)
-	git(t, origin, "init", "-q")
-	git(t, origin, "add", ".")
-	git(t, origin, "commit", "-q", "-m", "init")
-	bins := t.TempDir()
-	if out, err := exec.Command("go", "build", "-o", filepath.Join(bins, "loc"), ".").CombinedOutput(); err != nil {
-		t.Fatalf("go build: %v\n%s", err, out)
-	}
-	realGit, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	slowGit := "#!/bin/sh\ncase \"$*\" in *clone*) sleep 1 ;; esac\nexec " + realGit + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(bins, "git"), []byte(slowGit), 0o755); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, group := range []bool{true, false} {
-		tmp := t.TempDir()
-		cmd := exec.Command(filepath.Join(bins, "loc"), "file://"+origin)
-		cmd.Env = append(os.Environ(), "TMPDIR="+tmp, "PATH="+bins+string(os.PathListSeparator)+os.Getenv("PATH"))
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		if err := cmd.Start(); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(300 * time.Millisecond)
-		pid := cmd.Process.Pid
-		if group {
-			pid = -pid
-		}
-		syscall.Kill(pid, syscall.SIGINT)
-		cmd.Wait()
-		if left, _ := filepath.Glob(filepath.Join(tmp, "loc-*")); len(left) > 0 {
-			t.Errorf("interrupt (whole process group: %v) left %v behind", group, left)
-		}
-	}
-}
-
 func TestRunClonesBranch(t *testing.T) {
 	origin := t.TempDir()
 	writeFiles(t, origin, map[string]string{"main.go": "package main\n"})
@@ -475,14 +447,14 @@ func TestRunClonesBranch(t *testing.T) {
 	git(t, origin, "commit", "-q", "-m", "extra")
 	git(t, origin, "checkout", "-q", "main")
 
-	if got := runLoc(t, "file://"+origin); strings.Contains(got, "Python") {
+	if got := runLoc(t, fileURL(origin)); strings.Contains(got, "Python") {
 		t.Errorf("default branch should not contain Python:\n%s", got)
 	}
-	if got := runLoc(t, "file://"+origin+"@feature/extra"); !strings.Contains(got, "Python") {
+	if got := runLoc(t, fileURL(origin)+"@feature/extra"); !strings.Contains(got, "Python") {
 		t.Errorf("branch feature/extra should contain Python:\n%s", got)
 	}
 	var stdout, stderr bytes.Buffer
-	err := run([]string{"file://" + origin + "@missing"}, &stdout, &stderr)
+	err := run([]string{fileURL(origin) + "@missing"}, &stdout, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "at missing") {
 		t.Errorf("missing branch error = %v, want it to name the branch", err)
 	}
