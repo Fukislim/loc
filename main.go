@@ -63,8 +63,10 @@ What is counted:
   except hidden files and folders.
 
 Output:
-  A table per language with its share of all code, a Tests line with how
-  much code lives in test files, and a note on what was skipped. In a
+  A table per language with its share of all code. Code and Tests split
+  that code into code outside and inside test files, so Code, Comments,
+  Blanks and Tests add up to Lines; the percentage after Tests is the part
+  of all code that is test code. A note says what was skipped. In a
   terminal a colored bar shows the language mix. Colors are off when the
   output is piped or NO_COLOR is set.
 

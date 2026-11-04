@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"math"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -21,6 +22,7 @@ type layout struct {
 	marker    int
 	nameWidth int
 	numWidth  int
+	widths    []int
 	totalCode int
 }
 
@@ -34,12 +36,16 @@ func newLayout(s summary, color bool) layout {
 	if color {
 		l.marker = utf8.RuneCountInString("● ")
 	}
-	for name := range s.languages {
+	testsWidth := max(l.numWidth, len(testsCell(s.total)))
+	for name, language := range s.languages {
 		l.nameWidth = max(l.nameWidth, len(name))
+		testsWidth = max(testsWidth, len(testsCell(language)))
 	}
-	for name := range s.folders {
+	for name, f := range s.folders {
 		l.nameWidth = max(l.nameWidth, len(name))
+		testsWidth = max(testsWidth, len(testsCell(f.stats)))
 	}
+	l.widths = []int{l.numWidth, l.numWidth, l.numWidth, l.numWidth, l.numWidth, testsWidth}
 	return l
 }
 
@@ -48,7 +54,11 @@ func numberWidth(total stats) int {
 }
 
 func (l layout) width() int {
-	return l.marker + l.nameWidth + 2 + shareWidth + 5*(l.numWidth+2)
+	width := l.marker + l.nameWidth + 2 + shareWidth
+	for _, w := range l.widths {
+		width += w + 2
+	}
+	return width
 }
 
 func render(w io.Writer, s summary, color bool) error {
@@ -73,7 +83,7 @@ func render(w io.Writer, s summary, color bool) error {
 
 func (l layout) writeLanguages(b *strings.Builder, s summary) {
 	rule := strings.Repeat("─", l.width()) + "\n"
-	l.writeRow(b, l.indent(), "Language", "Share", []string{"Files", "Lines", "Code", "Comments", "Blanks"}, "")
+	l.writeRow(b, l.indent(), "Language", "Share", []string{"Files", "Lines", "Code", "Comments", "Blanks", "Tests"}, "")
 	b.WriteString(rule)
 	for _, name := range s.languageNames() {
 		l.writeStats(b, l.dot(name), name, s.languages[name], "")
@@ -92,7 +102,7 @@ func (l layout) writeFolders(b *strings.Builder, s summary) {
 		mixWidth = max(mixWidth, visible)
 	}
 	rule := strings.Repeat("─", l.width()+2+mixWidth) + "\n"
-	l.writeRow(b, l.indent(), "Folder", "Share", []string{"Files", "Lines", "Code", "Comments", "Blanks"}, "Languages")
+	l.writeRow(b, l.indent(), "Folder", "Share", []string{"Files", "Lines", "Code", "Comments", "Blanks", "Tests"}, "Languages")
 	b.WriteString(rule)
 	for i, name := range names {
 		l.writeStats(b, l.indent(), name, s.folders[name].stats, mixes[i])
@@ -141,14 +151,14 @@ func languageMix(f folder, color bool) (text string, visible int) {
 }
 
 func (l layout) writeStats(b *strings.Builder, prefix, name string, s stats, extra string) {
-	numbers := []string{group(s.files), group(s.lines), group(s.code), group(s.comments), group(s.blanks)}
+	numbers := []string{group(s.files), group(s.lines), group(s.nonTestCode()), group(s.comments), group(s.blanks), testsCell(s)}
 	l.writeRow(b, prefix, name, percent(s.code, l.totalCode), numbers, extra)
 }
 
 func (l layout) writeRow(b *strings.Builder, prefix, name, share string, numbers []string, extra string) {
 	fmt.Fprintf(b, "%s%-*s  %*s", prefix, l.nameWidth, name, shareWidth, share)
-	for _, n := range numbers {
-		fmt.Fprintf(b, "  %*s", l.numWidth, n)
+	for i, n := range numbers {
+		fmt.Fprintf(b, "  %*s", l.widths[i], n)
 	}
 	if extra != "" {
 		b.WriteString("  " + extra)
@@ -167,21 +177,17 @@ func (l layout) indent() string {
 	return strings.Repeat(" ", l.marker)
 }
 
+const helpNote = "loc -h for more info and all flags"
+
 func writeNotes(b *strings.Builder, s summary) {
-	list := notes(s)
-	if len(list) > 0 {
-		b.WriteString("\n")
-	}
-	for _, note := range list {
+	b.WriteString("\n")
+	for _, note := range append(notes(s), [2]string{"Help", helpNote}) {
 		fmt.Fprintf(b, "%-8s %s\n", note[0], note[1])
 	}
 }
 
 func notes(s summary) [][2]string {
 	var list [][2]string
-	if s.total.code > 0 {
-		list = append(list, [2]string{"Tests", testsNote(s)})
-	}
 	var skipped []string
 	if s.skippedGenerated > 0 {
 		skipped = append(skipped, quantity(s.skippedGenerated, "generated file")+" (-g)")
@@ -198,12 +204,13 @@ func notes(s summary) [][2]string {
 	return list
 }
 
-func testsNote(s summary) string {
-	if s.tests.files == 0 {
-		return "none found"
+// testsCell shows the code lines in test files and their part of all of s's code
+// (tests included), as "1,276 (39%)".
+func testsCell(s stats) string {
+	if s.tests == 0 {
+		return "0"
 	}
-	return fmt.Sprintf("%s · %s of code · %s of all code",
-		quantity(s.tests.files, "file"), quantity(s.tests.code, "line"), percent(s.tests.code, s.total.code))
+	return fmt.Sprintf("%s (%.0f%%)", group(s.tests), math.Round(float64(s.tests)*100/float64(s.code)))
 }
 
 func quantity(n int, noun string) string {

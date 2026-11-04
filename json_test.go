@@ -22,7 +22,7 @@ func TestRunJSON(t *testing.T) {
 	want := jsonReport{
 		Target: dir,
 		Languages: []jsonLanguage{
-			{Name: "Go", Share: 83.3, jsonStats: stats(3, 8, 5, 1, 2)},
+			{Name: "Go", Share: 83.3, jsonStats: stats(3, 8, 5, 1, 2), TestCode: 2},
 			{Name: "Python", Share: 16.7, jsonStats: stats(1, 2, 1, 1, 0)},
 		},
 		Total:   stats(4, 10, 6, 2, 2),
@@ -30,7 +30,7 @@ func TestRunJSON(t *testing.T) {
 		Skipped: jsonSkipped{DataFiles: 1},
 		Folders: []jsonFolder{
 			{Path: "./", Share: 50, jsonStats: stats(2, 6, 3, 2, 1), Languages: []jsonLanguageCode{{Name: "Go", Share: 66.7, Code: 2}, {Name: "Python", Share: 33.3, Code: 1}}},
-			{Path: "lib/", Share: 50, jsonStats: stats(2, 4, 3, 0, 1), Languages: []jsonLanguageCode{{Name: "Go", Share: 100, Code: 3}}},
+			{Path: "lib/", Share: 50, jsonStats: stats(2, 4, 3, 0, 1), TestCode: 2, Languages: []jsonLanguageCode{{Name: "Go", Share: 100, Code: 3}}},
 		},
 		LargestFiles: []jsonFile{{Path: "lib/util_test.go", Language: "Go", jsonLines: jsonLines{Lines: 3, Code: 2, Blanks: 1}}},
 	}

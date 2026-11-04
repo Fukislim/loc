@@ -61,23 +61,23 @@ func TestRenderWithColor(t *testing.T) {
 	}
 	got := b.String()
 
-	want := strings.Repeat("█", 68) + `
+	want := strings.Repeat("█", 78) + `
 
-  Language   Share     Files     Lines      Code  Comments    Blanks
-────────────────────────────────────────────────────────────────────
-● Go         60.0%         2         5         3         1         1
-● Markdown   20.0%         1         1         1         0         0
-● Python     20.0%         1         2         1         1         0
-────────────────────────────────────────────────────────────────────
-  Total     100.0%         4         8         5         2         1
+  Language   Share     Files     Lines      Code  Comments    Blanks     Tests
+──────────────────────────────────────────────────────────────────────────────
+● Go         60.0%         2         5         3         1         1         0
+● Markdown   20.0%         1         1         1         0         0         0
+● Python     20.0%         1         2         1         1         0         0
+──────────────────────────────────────────────────────────────────────────────
+  Total     100.0%         4         8         5         2         1         0
 
-Tests    none found
+Help     loc -h for more info and all flags
 `
 	if plain := ansi.Strip(got); plain != want {
 		t.Errorf("visible output mismatch\ngot:\n%s\nwant:\n%s", plain, want)
 	}
 	bar := strings.SplitN(got, "\n", 2)[0]
-	wantBar := paint("Go", strings.Repeat("█", 41)) + paint("Markdown", strings.Repeat("█", 14)) + paint("Python", strings.Repeat("█", 13))
+	wantBar := paint("Go", strings.Repeat("█", 47)) + paint("Markdown", strings.Repeat("█", 16)) + paint("Python", strings.Repeat("█", 15))
 	if bar != wantBar {
 		t.Errorf("bar segments = %q, want %q", bar, wantBar)
 	}
@@ -116,6 +116,23 @@ func TestEveryColorIsReadableOnDarkBackgrounds(t *testing.T) {
 		r, g, b := readable(rgb(language))
 		if lightness := (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)) / 255; lightness < minLightness-0.01 {
 			t.Errorf("%s has lightness %.2f, want at least %.2f", language, lightness, minLightness)
+		}
+	}
+}
+
+func TestTestsCell(t *testing.T) {
+	tests := []struct {
+		s    stats
+		want string
+	}{
+		{stats{code: 3270, tests: 1276}, "1,276 (39%)"},
+		{stats{code: 10}, "0"},
+		{stats{code: 4, tests: 4}, "4 (100%)"},
+		{stats{code: 3, tests: 2}, "2 (67%)"},
+	}
+	for _, tt := range tests {
+		if got := testsCell(tt.s); got != tt.want {
+			t.Errorf("testsCell(%+v) = %q, want %q", tt.s, got, tt.want)
 		}
 	}
 }

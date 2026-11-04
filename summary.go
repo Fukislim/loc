@@ -49,14 +49,15 @@ func summarize(files []fileCount, opts options) summary {
 			s.skippedData++
 			continue
 		}
+		if isTestFile(file.path) {
+			file.tests = file.code
+			s.tests.add(file.stats)
+		}
 		s.files = append(s.files, file)
 		language := s.languages[file.language]
 		language.add(file.stats)
 		s.languages[file.language] = language
 		s.total.add(file.stats)
-		if isTestFile(file.path) {
-			s.tests.add(file.stats)
-		}
 		if s.folders != nil {
 			name := folderOf(file.path, opts.dirs)
 			f := s.folders[name]

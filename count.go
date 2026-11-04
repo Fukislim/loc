@@ -14,6 +14,13 @@ import (
 
 type stats struct {
 	files, lines, code, comments, blanks, complexity int
+	tests                                            int // code lines in test files
+}
+
+// nonTestCode is the code outside test files, so that the Code and Tests
+// columns together add up to all code.
+func (s stats) nonTestCode() int {
+	return s.code - s.tests
 }
 
 func (s *stats) add(other stats) {
@@ -23,6 +30,7 @@ func (s *stats) add(other stats) {
 	s.comments += other.comments
 	s.blanks += other.blanks
 	s.complexity += other.complexity
+	s.tests += other.tests
 }
 
 type lineKind int

@@ -17,7 +17,7 @@ shot() {
 	name=$1 columns=$2 rows=$3 mode=$4 command=$5 keys=$6
 	tmux new-session -d -s "$session" -x "$columns" -y "$rows" "$command; sleep 600"
 	tries=0
-	until tmux capture-pane -t "$session" -p | grep -q '^ *Tests '; do
+	until tmux capture-pane -t "$session" -p | grep -qE '^ *Total | code *$'; do
 		tries=$((tries + 1))
 		[ "$tries" -lt 300 ] || { echo "screenshots: $command did not finish" >&2; exit 1; }
 		sleep 0.2

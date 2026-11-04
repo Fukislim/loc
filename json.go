@@ -24,6 +24,7 @@ type jsonLanguage struct {
 	Name  string  `json:"name"`
 	Share float64 `json:"share"`
 	jsonStats
+	TestCode int `json:"test_code"`
 }
 
 type jsonLanguageCode struct {
@@ -36,6 +37,7 @@ type jsonFolder struct {
 	Path  string  `json:"path"`
 	Share float64 `json:"share"`
 	jsonStats
+	TestCode  int                `json:"test_code"`
 	Languages []jsonLanguageCode `json:"languages"`
 }
 
@@ -76,11 +78,11 @@ func renderJSON(w io.Writer, target string, s summary) error {
 	}
 	for _, name := range s.languageNames() {
 		language := s.languages[name]
-		report.Languages = append(report.Languages, jsonLanguage{Name: name, Share: share(language.code, s.total.code), jsonStats: toJSONStats(language)})
+		report.Languages = append(report.Languages, jsonLanguage{Name: name, Share: share(language.code, s.total.code), jsonStats: toJSONStats(language), TestCode: language.tests})
 	}
 	for _, path := range s.folderNames() {
 		f := s.folders[path]
-		folder := jsonFolder{Path: path, Share: share(f.code, s.total.code), Languages: []jsonLanguageCode{}, jsonStats: toJSONStats(f.stats)}
+		folder := jsonFolder{Path: path, Share: share(f.code, s.total.code), Languages: []jsonLanguageCode{}, jsonStats: toJSONStats(f.stats), TestCode: f.tests}
 		for _, name := range f.languageNames() {
 			folder.Languages = append(folder.Languages, jsonLanguageCode{Name: name, Share: share(f.languages[name], f.code), Code: f.languages[name]})
 		}

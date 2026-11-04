@@ -64,26 +64,26 @@ var sampleFiles = map[string]string{
 	"ignored/big.go":   "package big\nvar a = 1\nvar b = 2\n",
 }
 
-const sampleTable = `Language   Share     Files     Lines      Code  Comments    Blanks
-──────────────────────────────────────────────────────────────────
-Go         83.3%         3         8         5         1         2
-Python     16.7%         1         2         1         1         0
-──────────────────────────────────────────────────────────────────
-Total     100.0%         4        10         6         2         2
+const sampleTable = `Language   Share     Files     Lines      Code  Comments    Blanks     Tests
+────────────────────────────────────────────────────────────────────────────
+Go         83.3%         3         8         3         1         2   2 (40%)
+Python     16.7%         1         2         1         1         0         0
+────────────────────────────────────────────────────────────────────────────
+Total     100.0%         4        10         4         2         2   2 (33%)
 
-Tests    1 file · 2 lines of code · 33.3% of all code
 Skipped  1 data and docs file (-d)
+Help     loc -h for more info and all flags
 `
 
-const sampleTableWithData = `Language   Share     Files     Lines      Code  Comments    Blanks
-──────────────────────────────────────────────────────────────────
-Go         71.4%         3         8         5         1         2
-Markdown   14.3%         1         1         1         0         0
-Python     14.3%         1         2         1         1         0
-──────────────────────────────────────────────────────────────────
-Total     100.0%         5        11         7         2         2
+const sampleTableWithData = `Language   Share     Files     Lines      Code  Comments    Blanks     Tests
+────────────────────────────────────────────────────────────────────────────
+Go         71.4%         3         8         3         1         2   2 (40%)
+Markdown   14.3%         1         1         1         0         0         0
+Python     14.3%         1         2         1         1         0         0
+────────────────────────────────────────────────────────────────────────────
+Total     100.0%         5        11         5         2         2   2 (29%)
 
-Tests    1 file · 2 lines of code · 28.6% of all code
+Help     loc -h for more info and all flags
 `
 
 func TestRunGitRepoRespectsGitignore(t *testing.T) {
@@ -217,7 +217,7 @@ func TestRunFollowsSymlinkedTarget(t *testing.T) {
 
 func TestRunEmptyDirectory(t *testing.T) {
 	got := runLoc(t, t.TempDir())
-	if !strings.HasSuffix(got, "Total       0.0%         0         0         0         0         0\n") {
+	if !strings.HasSuffix(got, "Total       0.0%         0         0         0         0         0         0\n\nHelp     loc -h for more info and all flags\n") {
 		t.Errorf("unexpected output:\n%s", got)
 	}
 }
@@ -250,15 +250,15 @@ func TestRunErrors(t *testing.T) {
 	}
 }
 
-const allFilesTable = `Language   Share     Files     Lines      Code  Comments    Blanks
-──────────────────────────────────────────────────────────────────
-Go         90.0%         5        12         9         1         2
-Python     10.0%         1         2         1         1         0
-──────────────────────────────────────────────────────────────────
-Total     100.0%         6        14        10         2         2
+const allFilesTable = `Language   Share     Files     Lines      Code  Comments    Blanks     Tests
+────────────────────────────────────────────────────────────────────────────
+Go         90.0%         5        12         7         1         2   2 (22%)
+Python     10.0%         1         2         1         1         0         0
+────────────────────────────────────────────────────────────────────────────
+Total     100.0%         6        14         8         2         2   2 (20%)
 
-Tests    1 file · 2 lines of code · 20.0% of all code
 Skipped  1 data and docs file (-d)
+Help     loc -h for more info and all flags
 `
 
 func TestRunAllCountsIgnoredAndHiddenFiles(t *testing.T) {
@@ -311,7 +311,7 @@ func TestRunSingleFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, sampleFiles)
 	got := runLoc(t, filepath.Join(dir, "main.go"))
-	if !strings.Contains(got, "Go        100.0%         1         4         2         1         1\n") {
+	if !strings.Contains(got, "Go        100.0%         1         4         2         1         1         0\n") {
 		t.Errorf("unexpected output:\n%s", got)
 	}
 }
@@ -334,7 +334,7 @@ func TestRunSkipsGeneratedFiles(t *testing.T) {
 	if !regexp.MustCompile(`Total\s+100\.0%\s+1\s+1\s+1\s`).MatchString(got) {
 		t.Errorf("expected only main.go to be counted:\n%s", got)
 	}
-	if !strings.HasSuffix(got, "\nTests    none found\nSkipped  6 generated files (-g)\n") {
+	if !strings.HasSuffix(got, "\n\nSkipped  6 generated files (-g)\nHelp     loc -h for more info and all flags\n") {
 		t.Errorf("expected a note about 5 skipped files:\n%s", got)
 	}
 
@@ -345,11 +345,11 @@ func TestRunSkipsGeneratedFiles(t *testing.T) {
 }
 
 const sampleFolders = `
-Folder     Share     Files     Lines      Code  Comments    Blanks  Languages
-───────────────────────────────────────────────────────────────────────────────
-./         50.0%         2         6         3         2         1  Go 66.7% +1
-lib/       50.0%         2         4         3         0         1  Go 100.0%
-───────────────────────────────────────────────────────────────────────────────
+Folder     Share     Files     Lines      Code  Comments    Blanks     Tests  Languages
+─────────────────────────────────────────────────────────────────────────────────────────
+./         50.0%         2         6         3         2         1         0  Go 66.7% +1
+lib/       50.0%         2         4         1         0         1   2 (67%)  Go 100.0%
+─────────────────────────────────────────────────────────────────────────────────────────
 `
 
 func TestRunDirs(t *testing.T) {

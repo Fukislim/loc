@@ -10,7 +10,7 @@ Run it in any folder to count what is on disk right now: committed, uncommitted 
 
 - **Share and a language bar** like GitHub's: each language's part of all code, in GitHub's language colors (dark ones lightened so they stay readable on dark terminals).
 - **Counts code, not noise**: generated files, lockfiles, minified bundles and data or docs languages are left out by default, and a note says what was skipped.
-- **Tests**: how much of the code lives in test files.
+- **Tests**: Code and Tests split each language's code into code outside and inside test files, so Code, Comments, Blanks and Tests add up to Lines.
 - **Per folder, largest files and complexity** on request, plus **JSON** for scripts and agents.
 - **An interactive mode** (`-t`, `--tui`) for digging in, while plain `loc` stays a quick check.
 - **Fast**: the Go standard library (8,000 files, 3 million lines) takes about 0.3 seconds on an Apple Silicon Mac; a project with 58,000 files including `node_modules` and a virtualenv (`loc -a`) takes 1.5 seconds.
@@ -36,7 +36,7 @@ loc --help                           # all options, explained
 
 Options can go before or after the target (`loc -a ~/projects/app` or `loc ~/projects/app -a`). `--dirs` and `--top` take an optional number written with `=`: `--top=5`, not `--top 5`.
 
-The colored bar and dots only appear when output goes to a terminal. Piped to a file or another program, or with `NO_COLOR` set, `loc` prints the plain table, Share column included. Rows are sorted by lines of code. A language with a very small share can get no bar cell at all, just like on GitHub; its percentage is still in the table.
+The colored bar and dots only appear when output goes to a terminal. Piped to a file or another program, or with `NO_COLOR` set, `loc` prints the plain table, Share column included. Rows are sorted by share, which is code and tests together. A language with a very small share can get no bar cell at all, just like on GitHub; its percentage is still in the table.
 
 ### Per folder and largest files
 
@@ -82,11 +82,11 @@ packs/app-pack-demo/src/tools.rs  Rust         1,227     1,159         0        
 | `x` | Edit the exclude patterns |
 | `?` / `q` | Help / quit |
 
-Toggling `g`, `d` and `x` is instant because every counted file stays in memory; `a` recounts in the background. In narrow terminals the least useful columns drop away first (Blanks, Comments, Lines, Files), so Code, Share and Complexity stay visible. With a remote target the clone lives until you quit.
+Toggling `g`, `d` and `x` is instant because every counted file stays in memory; `a` recounts in the background. In narrow terminals the least useful columns drop away first (Blanks, Comments, Tests, Lines, Files), so Code, Share and Complexity stay visible. With a remote target the clone lives until you quit.
 
 ### JSON for scripts and agents
 
-`-j` / `--json` prints the same data as JSON. Shares are percentages with one decimal; `folders` and `largest_files` appear only with `--dirs` and `--top`; `skipped` says what the defaults left out.
+`-j` / `--json` prints the same data as JSON. Shares are percentages with one decimal; `folders` and `largest_files` appear only with `--dirs` and `--top`; `skipped` says what the defaults left out; `test_code` on languages and folders is their code in test files.
 
 ```sh
 $ loc ~/projects/mytool --json | jq -c '{main: .languages[0].name, share: .languages[0].share, tests: .tests.share}'
@@ -103,15 +103,15 @@ $ loc ~/projects/mytool --json --dirs --top=1
 {
   "target": "/home/user/projects/mytool",
   "languages": [
-    { "name": "Go", "share": 84.5, "files": 2, "lines": 235, "code": 212, "comments": 0, "blanks": 23, "complexity": 35 },
-    { "name": "Makefile", "share": 14.3, "files": 1, "lines": 47, "code": 36, "comments": 0, "blanks": 11, "complexity": 1 },
-    { "name": "Shell", "share": 1.2, "files": 1, "lines": 16, "code": 3, "comments": 12, "blanks": 1, "complexity": 1 }
+    { "name": "Go", "share": 84.5, "files": 2, "lines": 235, "code": 212, "comments": 0, "blanks": 23, "complexity": 35, "test_code": 111 },
+    { "name": "Makefile", "share": 14.3, "files": 1, "lines": 47, "code": 36, "comments": 0, "blanks": 11, "complexity": 1, "test_code": 0 },
+    { "name": "Shell", "share": 1.2, "files": 1, "lines": 16, "code": 3, "comments": 12, "blanks": 1, "complexity": 1, "test_code": 0 }
   ],
   "total": { "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35, "complexity": 37 },
   "tests": { "share": 44.2, "files": 1, "lines": 121, "code": 111, "comments": 0, "blanks": 10, "complexity": 19 },
   "skipped": { "generated_files": 0, "data_files": 1, "excluded_files": 0 },
   "folders": [
-    { "path": "./", "share": 100, "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35, "complexity": 37, "languages": [{ "name": "Go", "share": 84.5, "code": 212 }, { "name": "Makefile", "share": 14.3, "code": 36 }, { "name": "Shell", "share": 1.2, "code": 3 }] }
+    { "path": "./", "share": 100, "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35, "complexity": 37, "test_code": 111, "languages": [{ "name": "Go", "share": 84.5, "code": 212 }, { "name": "Makefile", "share": 14.3, "code": 36 }, { "name": "Shell", "share": 1.2, "code": 3 }] }
   ],
   "largest_files": [
     { "path": "main_test.go", "language": "Go", "lines": 121, "code": 111, "comments": 0, "blanks": 10, "complexity": 19 }
@@ -133,7 +133,7 @@ The **Skipped** note under the table counts generated, data and docs, and exclud
 
 ### Tests
 
-The **Tests** note shows how much of the counted code lives in test files. A file is a test file when it sits in a folder named `test`, `tests`, `__tests__`, `spec`, `specs`, `testdata` or `e2e`, or when its name follows a common convention: `*_test.go`, `test_*.py`, `conftest.py`, `*.test.ts`, `*.spec.js`, `*_spec.rb`, `FooTest.java`, `FooTests.swift`, and similar. Tests inside regular source files, such as Rust's `#[cfg(test)] mod tests`, count as regular code.
+The **Tests** column shows how many code lines of each language or folder are in test files; the **Code** column shows the rest. Comments and blanks in test files stay under Comments and Blanks, so Code, Comments, Blanks and Tests add up to Lines. The percentage after Tests is the part of that row's code (Code plus Tests) that is test code: `1,276 (39%)` means 39% of that language's code is tests. Share, the language bar and `--sort=code` use Code plus Tests, like GitHub. In `--json`, `code` is still all code and `test_code` is the part in test files. A file is a test file when it sits in a folder named `test`, `tests`, `__tests__`, `spec`, `specs`, `testdata` or `e2e`, or when its name follows a common convention: `*_test.go`, `test_*.py`, `conftest.py`, `*.test.ts`, `*.spec.js`, `*_spec.rb`, `FooTest.java`, `FooTests.swift`, and similar. Tests inside regular source files, such as Rust's `#[cfg(test)] mod tests`, count as regular code.
 
 ### How lines are classified
 

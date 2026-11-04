@@ -24,7 +24,7 @@ type column struct {
 	left   bool
 }
 
-var dropOrder = []string{"Blanks", "Comments", "Lines", "Files", "Languages", "Language", "Complexity"}
+var dropOrder = []string{"Blanks", "Comments", "Tests", "Lines", "Files", "Languages", "Language", "Complexity"}
 
 const minNameWidth = 16
 
@@ -142,9 +142,10 @@ func (m tuiModel) columns() []column {
 	share := column{header: "Share", width: shareWidth, value: func(r tuiRow) string { return percent(r.stats.code, t.code) }}
 	counts := []column{
 		number("Lines", func(s stats) int { return s.lines }),
-		number("Code", func(s stats) int { return s.code }),
+		number("Code", func(s stats) int { return s.nonTestCode() }),
 		number("Comments", func(s stats) int { return s.comments }),
 		number("Blanks", func(s stats) int { return s.blanks }),
+		{header: "Tests", width: numWidth + len(" (100%)"), value: func(r tuiRow) string { return testsCell(r.stats) }},
 		number("Complexity", func(s stats) int { return s.complexity }),
 	}
 	files := number("Files", func(s stats) int { return s.files })
@@ -302,7 +303,7 @@ var helpLines = []string{
 	"   d              also count data and docs: JSON, YAML, TOML, XML, Markdown",
 	"   x              exclude names, globs or paths, e.g. evals,*.sql,crates/*/tests",
 	"",
-	"   " + bold + "Columns" + reset + "        Share: part of all code · Complexity: branch points (if, for, &&, …)",
+	"   " + bold + "Columns" + reset + "        Code + Tests: all code · Share: part of it · Complexity: branch points (if, for, &&, …)",
 	"   " + dim + "Press any key to close this help. q quits." + reset,
 }
 
