@@ -1,6 +1,6 @@
 # loc
 
-![Go](https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white)
 
 Count lines of code, comments and blanks per language — fast, local and offline, with GitHub-style language colors.
 
@@ -147,7 +147,7 @@ A block comment only opens when it starts a line, so `"/api/*"` in a string neve
 
 ## Install
 
-Requires Go 1.25+ and `git`.
+Requires Go 1.26+ and `git`.
 
 ```sh
 make install
