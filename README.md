@@ -82,7 +82,7 @@ packs/app-pack-demo/src/tools.rs  Rust         1,227     1,159         0        
 | `x` | Edit the exclude patterns |
 | `?` / `q` | Help / quit |
 
-Toggling `g`, `d` and `x` is instant because every counted file stays in memory; `a` recounts in the background. In narrow terminals the least useful columns drop away first (Blanks, Comments, Tests, Lines, Files), so Code, Share and Complexity stay visible. With a remote target the clone lives until you quit.
+Toggling `g`, `d` and `x` is instant because every counted file stays in memory; `a` recounts in the background. In narrow terminals the least useful columns drop away first (Blanks, Comments, Lines, Tests, Files), so Code, Share and Complexity stay visible. Once Tests is gone, Code shows all code, tests included. With a remote target the clone lives until you quit.
 
 ### JSON for scripts and agents
 

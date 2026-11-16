@@ -265,3 +265,34 @@ func TestTUIIgnoresAllToggleWhileCounting(t *testing.T) {
 		t.Error("pressing a while counting should not start a second count")
 	}
 }
+
+func testModel(t *testing.T, width int) tuiModel {
+	t.Helper()
+	files := []fileCount{file("main.go", "Go", 40, 5), file("main_test.go", "Go", 30, 3)}
+	m := newTUIModel("demo", options{}, false)
+	return update(t, update(t, m, tea.WindowSizeMsg{Width: width, Height: 24}), loadedMsg{dir: "demo", files: files})
+}
+
+func TestTUITitleSplitsCodeAndTestsLikeTheTable(t *testing.T) {
+	title := ansi.Strip(strings.Split(testModel(t, 120).View(), "\n")[0])
+	if !strings.Contains(title, "40 code · 30 tests") {
+		t.Errorf("title %q should show code outside tests and tests apart, like the table", title)
+	}
+}
+
+func TestTUICodeIncludesTestsWhenTheTestsColumnIsHidden(t *testing.T) {
+	for _, tc := range []struct {
+		width int
+		want  []string
+	}{
+		{160, []string{"main_test.go", "Go", "42.9%", "32", "0", "0", "2", "30", "(100%)", "3"}},
+		{50, []string{"main_test.go", "42.9%", "30", "3"}},
+	} {
+		lines := strings.Split(ansi.Strip(press(t, testModel(t, tc.width), "3").View()), "\n")
+		for _, line := range lines {
+			if fields := strings.Fields(line); slices.Contains(fields, "main_test.go") && !slices.Equal(fields[1:], tc.want) {
+				t.Errorf("%d wide, header %q\nrow %q, want %q", tc.width, lines[5], fields[1:], tc.want)
+			}
+		}
+	}
+}

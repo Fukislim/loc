@@ -24,7 +24,7 @@ type column struct {
 	left   bool
 }
 
-var dropOrder = []string{"Blanks", "Comments", "Tests", "Lines", "Files", "Languages", "Language", "Complexity"}
+var dropOrder = []string{"Blanks", "Comments", "Lines", "Tests", "Files", "Languages", "Language", "Complexity"}
 
 const minNameWidth = 16
 
@@ -38,6 +38,18 @@ func fitColumns(columns []column, width int) []column {
 			break
 		}
 		columns = slices.DeleteFunc(columns, func(c column) bool { return c.header == header })
+	}
+	return foldTestsIntoCode(columns)
+}
+
+func foldTestsIntoCode(columns []column) []column {
+	if slices.ContainsFunc(columns, func(c column) bool { return c.header == "Tests" }) {
+		return columns
+	}
+	for i, c := range columns {
+		if c.header == "Code" {
+			columns[i].value = func(r tuiRow) string { return group(r.stats.code) }
+		}
 	}
 	return columns
 }
@@ -64,7 +76,7 @@ func (m tuiModel) View() string {
 
 func (m tuiModel) titleLine() string {
 	t := m.summary.total
-	status := fmt.Sprintf("%s files · %s lines · %s code", group(t.files), group(t.lines), group(t.code))
+	status := fmt.Sprintf("%s files · %s lines · %s code · %s tests", group(t.files), group(t.lines), group(t.nonTestCode()), group(t.tests))
 	if m.loading {
 		status = "counting…"
 	}
