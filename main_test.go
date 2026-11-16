@@ -176,8 +176,8 @@ func TestRunClonesRemoteRepository(t *testing.T) {
 }
 
 func TestRunSkipsUnreadableFilesAndFolders(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("chmod cannot make files unreadable on Windows")
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("chmod cannot make files unreadable on Windows or for root")
 	}
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"main.go": "package main\n", "locked.go": "package main\n", "locked/x.go": "package x\n"})
