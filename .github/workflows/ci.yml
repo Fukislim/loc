@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     strategy:
@@ -27,9 +31,8 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-      - run: go build ./...
       - run: go vet ./...
       - run: go test -race ./...
-        if: runner.os != 'Windows'
+        if: runner.os == 'Linux'
       - run: go test ./...
-        if: runner.os == 'Windows'
+        if: runner.os != 'Linux'
