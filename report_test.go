@@ -136,3 +136,37 @@ func TestTestsCell(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderWarningBarWhenGitignoreMissing(t *testing.T) {
+	files := []fileCount{
+		{path: "main.go", language: "Go", stats: stats{files: 1, lines: 2, code: 2}},
+	}
+	s := summarize(files, options{})
+	s.ignore = ignoreGitNoFile
+
+	var colored strings.Builder
+	if err := render(&colored, s, true); err != nil {
+		t.Fatal(err)
+	}
+	got := colored.String()
+	if !strings.Contains(got, "\x1b[48;2;185;45;45;38;2;255;255;255;1m") {
+		t.Errorf("expected red warning bar escape sequence:\n%q", got)
+	}
+	if strings.Contains(ansi.Strip(got), "Ignore   ") {
+		t.Errorf("colored warning bar should replace the plain Ignore row:\n%s", ansi.Strip(got))
+	}
+	if !strings.Contains(ansi.Strip(got), ".gitignore not found") {
+		t.Errorf("expected missing .gitignore message:\n%s", ansi.Strip(got))
+	}
+
+	var plain strings.Builder
+	if err := render(&plain, s, false); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain.String(), "\x1b[") {
+		t.Errorf("plain render should not emit ANSI codes:\n%q", plain.String())
+	}
+	if !strings.Contains(plain.String(), "Ignore   .gitignore not found") {
+		t.Errorf("plain render should include Ignore note:\n%s", plain.String())
+	}
+}

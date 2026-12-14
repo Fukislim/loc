@@ -279,7 +279,11 @@ func (m tuiModel) emptyMessage() string {
 
 func (m tuiModel) notesLine() string {
 	var parts []string
-	for _, note := range notes(m.summary) {
+	bar := m.color && m.summary.ignore.warning()
+	if bar {
+		parts = append(parts, paintWarningBar(" "+m.summary.ignore.note()+" ", 0))
+	}
+	for _, note := range notes(m.summary, bar) {
 		parts = append(parts, bold+note[0]+reset+"  "+note[1])
 	}
 	return " " + strings.Join(parts, "   │   ")

@@ -10,9 +10,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
+
+type ignoreMode int
+
+const (
+	ignoreNone ignoreMode = iota
+	ignoreGit
+	ignoreGitNoFile
+	ignoreWalk
+	ignoreAll
+)
+
+var defaultIgnoredDirs = []string{"node_modules", ".venv", "venv"}
 
 var githubShorthand = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 
@@ -92,32 +105,69 @@ func cloneError(gitErrors string, err error) string {
 	return err.Error()
 }
 
-func listFiles(target string, all bool) (root string, paths []string, err error) {
+func listFiles(target string, all bool) (root string, paths []string, mode ignoreMode, err error) {
 	if target, err = filepath.EvalSymlinks(target); err != nil {
-		return "", nil, err
+		return "", nil, ignoreNone, err
 	}
 	info, err := os.Stat(target)
 	if err != nil {
-		return "", nil, err
+		return "", nil, ignoreNone, err
 	}
 	if !info.IsDir() {
-		return filepath.Dir(target), []string{filepath.Base(target)}, nil
+		return filepath.Dir(target), []string{filepath.Base(target)}, ignoreNone, nil
 	}
 	if all {
 		paths, err = walkFiles(target, isGitDir)
-		return target, paths, err
+		return target, paths, ignoreAll, err
 	}
 	if !ignoredByGit(target) {
 		if paths, err := gitFiles(target); err == nil {
-			return target, paths, nil
+			if hasGitignore(target, paths) {
+				return target, paths, ignoreGit, nil
+			}
+			return target, paths, ignoreGitNoFile, nil
 		}
 	}
-	paths, err = walkFiles(target, isHidden)
-	return target, paths, err
+	paths, err = walkFiles(target, isDefaultIgnored)
+	return target, paths, ignoreWalk, err
 }
 
 func isHidden(name string) bool {
 	return strings.HasPrefix(name, ".")
+}
+
+func isDefaultIgnored(name string) bool {
+	return isHidden(name) || slices.Contains(defaultIgnoredDirs, name)
+}
+
+func hasDefaultIgnoredDir(slashed string) bool {
+	for {
+		dir, rest, ok := strings.Cut(slashed, "/")
+		if !ok {
+			return false
+		}
+		if slices.Contains(defaultIgnoredDirs, dir) {
+			return true
+		}
+		slashed = rest
+	}
+}
+
+func hasGitignore(root string, paths []string) bool {
+	for dir := root; ; {
+		if info, err := os.Stat(filepath.Join(dir, ".gitignore")); err == nil && !info.IsDir() {
+			return true
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			break
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return slices.ContainsFunc(paths, func(p string) bool { return filepath.Base(p) == ".gitignore" })
 }
 
 func isGitDir(name string) bool {
@@ -129,13 +179,17 @@ func ignoredByGit(root string) bool {
 }
 
 func gitFiles(root string) ([]string, error) {
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	args := []string{"-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"}
+	for _, dir := range defaultIgnoredDirs {
+		args = append(args, "--exclude="+dir+"/")
+	}
+	out, err := exec.Command("git", args...).Output()
 	if err != nil {
 		return nil, err
 	}
 	var files []string
 	for name := range strings.SplitSeq(string(out), "\x00") {
-		if name != "" {
+		if name != "" && !hasDefaultIgnoredDir(name) {
 			files = append(files, filepath.FromSlash(name))
 		}
 	}

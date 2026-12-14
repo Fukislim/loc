@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 )
 
 const fallbackColor = "#8b949e"
@@ -73,6 +75,11 @@ const minLightness = 0.4
 func paint(language, text string) string {
 	r, g, b := readable(rgb(language))
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", r, g, b, text)
+}
+
+func paintWarningBar(text string, width int) string {
+	padded := text + strings.Repeat(" ", max(0, width-utf8.RuneCountInString(text)))
+	return fmt.Sprintf("\x1b[48;2;185;45;45;38;2;255;255;255;1m%s\x1b[0m", padded)
 }
 
 func rgb(language string) (r, g, b float64) {

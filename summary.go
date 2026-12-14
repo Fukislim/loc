@@ -29,6 +29,7 @@ type summary struct {
 	skippedGenerated int
 	skippedData      int
 	skippedExcluded  int
+	ignore           ignoreMode
 }
 
 func summarize(files []fileCount, opts options) summary {

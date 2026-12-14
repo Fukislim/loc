@@ -76,7 +76,7 @@ func render(w io.Writer, s summary, color bool) error {
 		b.WriteString("\n")
 		l.writeLargest(&b, s.largest)
 	}
-	writeNotes(&b, s)
+	l.writeNotes(&b, s)
 	_, err := io.WriteString(w, b.String())
 	return err
 }
@@ -179,15 +179,40 @@ func (l layout) indent() string {
 
 const helpNote = "loc -h for more info and all flags"
 
-func writeNotes(b *strings.Builder, s summary) {
+func (m ignoreMode) warning() bool {
+	return m == ignoreGitNoFile || m == ignoreWalk
+}
+
+func (m ignoreMode) note() string {
+	switch m {
+	case ignoreGit:
+		return ".gitignore found"
+	case ignoreGitNoFile:
+		return ".gitignore not found — only node_modules and (.)venv skipped"
+	case ignoreWalk:
+		return "not a git repo — only hidden, node_modules and (.)venv skipped"
+	case ignoreAll:
+		return "off (-a, counting all files)"
+	}
+	return ""
+}
+
+func (l layout) writeNotes(b *strings.Builder, s summary) {
 	b.WriteString("\n")
-	for _, note := range append(notes(s), [2]string{"Help", helpNote}) {
+	bar := l.color && s.ignore.warning()
+	if bar {
+		b.WriteString(paintWarningBar(" "+s.ignore.note(), l.width()) + "\n")
+	}
+	for _, note := range append(notes(s, bar), [2]string{"Help", helpNote}) {
 		fmt.Fprintf(b, "%-8s %s\n", note[0], note[1])
 	}
 }
 
-func notes(s summary) [][2]string {
+func notes(s summary, skipIgnore bool) [][2]string {
 	var list [][2]string
+	if note := s.ignore.note(); note != "" && !skipIgnore {
+		list = append(list, [2]string{"Ignore", note})
+	}
 	var skipped []string
 	if s.skippedGenerated > 0 {
 		skipped = append(skipped, quantity(s.skippedGenerated, "generated file")+" (-g)")

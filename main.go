@@ -60,7 +60,8 @@ optional number, written with =: --top=5.
 What is counted:
   In a git repo: tracked files plus untracked files that .gitignore does
   not exclude, so uncommitted work counts. Outside a git repo: every file
-  except hidden files and folders.
+  except hidden files and folders. node_modules, .venv and venv are skipped
+  by default unless -a is passed.
 
 Output:
   A table per language with its share of all code. Code and Tests split
@@ -153,30 +154,31 @@ func run(args []string, stdout, stderr io.Writer) error {
 		cleanup()
 		os.Exit(130)
 	}()
-	files, err := collect(dir, opts.all, opts.exclude)
+	files, mode, err := collect(dir, opts.all, opts.exclude)
 	if err != nil {
 		return err
 	}
 	s := summarize(files, opts)
+	s.ignore = mode
 	if opts.json {
 		return renderJSON(stdout, target, s)
 	}
 	return render(stdout, s, isTerminal(stdout) && os.Getenv("NO_COLOR") == "" && enableColors(stdout))
 }
 
-func collect(dir string, all bool, exclude []string) ([]fileCount, error) {
-	root, paths, err := listFiles(dir, all)
+func collect(dir string, all bool, exclude []string) ([]fileCount, ignoreMode, error) {
+	root, paths, mode, err := listFiles(dir, all)
 	if err != nil {
-		return nil, err
+		return nil, ignoreNone, err
 	}
 	marked := make(chan map[string]bool, 1)
 	go func() { marked <- linguistMarked(root, paths) }()
 	files, err := countFiles(root, paths, exclude)
 	if err != nil {
-		return nil, err
+		return nil, ignoreNone, err
 	}
 	markLinguistGenerated(files, <-marked)
-	return files, nil
+	return files, mode, nil
 }
 
 func markLinguistGenerated(files []fileCount, marked map[string]bool) {

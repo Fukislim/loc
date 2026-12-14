@@ -296,3 +296,22 @@ func TestTUICodeIncludesTestsWhenTheTestsColumnIsHidden(t *testing.T) {
 		}
 	}
 }
+
+func TestTUIShowsGitignoreStatusAndWarning(t *testing.T) {
+	m := newTUIModel("demo", options{}, true)
+	m = update(t, update(t, m, tea.WindowSizeMsg{Width: 100, Height: 24}), loadedMsg{dir: "demo", files: tuiFiles, ignore: ignoreGitNoFile})
+	view := m.View()
+	if !strings.Contains(view, "\x1b[48;2;185;45;45;38;2;255;255;255;1m") || !strings.Contains(ansi.Strip(view), ".gitignore not found") {
+		t.Errorf("expected red warning in TUI notes:\n%s", ansi.Strip(view))
+	}
+	for _, line := range strings.Split(view, "\n") {
+		if w := ansi.StringWidth(line); w > 100 {
+			t.Errorf("line is %d wide: %q", w, ansi.Strip(line))
+		}
+	}
+
+	m = update(t, m, loadedMsg{dir: "demo", files: tuiFiles, ignore: ignoreGit})
+	if !strings.Contains(ansi.Strip(m.View()), "Ignore  .gitignore found") {
+		t.Errorf("expected .gitignore found in TUI notes:\n%s", ansi.Strip(m.View()))
+	}
+}

@@ -71,6 +71,19 @@ Python     16.7%         1         2         1         1         0         0
 ────────────────────────────────────────────────────────────────────────────
 Total     100.0%         4        10         4         2         2   2 (33%)
 
+Ignore   .gitignore found
+Skipped  1 data and docs file (-d)
+Help     loc -h for more info and all flags
+`
+
+const sampleTableOutsideGit = `Language   Share     Files     Lines      Code  Comments    Blanks     Tests
+────────────────────────────────────────────────────────────────────────────
+Go         83.3%         3         8         3         1         2   2 (40%)
+Python     16.7%         1         2         1         1         0         0
+────────────────────────────────────────────────────────────────────────────
+Total     100.0%         4        10         4         2         2   2 (33%)
+
+Ignore   not a git repo — only hidden, node_modules and (.)venv skipped
 Skipped  1 data and docs file (-d)
 Help     loc -h for more info and all flags
 `
@@ -83,6 +96,7 @@ Python     14.3%         1         2         1         1         0         0
 ────────────────────────────────────────────────────────────────────────────
 Total     100.0%         5        11         5         2         2   2 (29%)
 
+Ignore   .gitignore found
 Help     loc -h for more info and all flags
 `
 
@@ -135,8 +149,8 @@ func TestRunFolderIgnoredByEnclosingRepo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := runLoc(t, inner); got != sampleTable {
-		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	if got := runLoc(t, inner); got != sampleTableOutsideGit {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTableOutsideGit)
 	}
 }
 
@@ -150,8 +164,8 @@ func TestRunPlainDirectorySkipsHiddenEntries(t *testing.T) {
 	}
 	writeFiles(t, dir, files)
 
-	if got := runLoc(t, dir); got != sampleTable {
-		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTable)
+	if got := runLoc(t, dir); got != sampleTableOutsideGit {
+		t.Errorf("output mismatch\ngot:\n%s\nwant:\n%s", got, sampleTableOutsideGit)
 	}
 }
 
@@ -217,7 +231,8 @@ func TestRunFollowsSymlinkedTarget(t *testing.T) {
 
 func TestRunEmptyDirectory(t *testing.T) {
 	got := runLoc(t, t.TempDir())
-	if !strings.HasSuffix(got, "Total       0.0%         0         0         0         0         0         0\n\nHelp     loc -h for more info and all flags\n") {
+	wantSuffix := "Total       0.0%         0         0         0         0         0         0\n\nIgnore   not a git repo — only hidden, node_modules and (.)venv skipped\nHelp     loc -h for more info and all flags\n"
+	if !strings.HasSuffix(got, wantSuffix) {
 		t.Errorf("unexpected output:\n%s", got)
 	}
 }
@@ -257,6 +272,7 @@ Python     10.0%         1         2         1         1         0         0
 ────────────────────────────────────────────────────────────────────────────
 Total     100.0%         6        14         8         2         2   2 (20%)
 
+Ignore   off (-a, counting all files)
 Skipped  1 data and docs file (-d)
 Help     loc -h for more info and all flags
 `
@@ -334,8 +350,8 @@ func TestRunSkipsGeneratedFiles(t *testing.T) {
 	if !regexp.MustCompile(`Total\s+100\.0%\s+1\s+1\s+1\s`).MatchString(got) {
 		t.Errorf("expected only main.go to be counted:\n%s", got)
 	}
-	if !strings.HasSuffix(got, "\n\nSkipped  6 generated files (-g)\nHelp     loc -h for more info and all flags\n") {
-		t.Errorf("expected a note about 5 skipped files:\n%s", got)
+	if !strings.HasSuffix(got, "\n\nIgnore   .gitignore not found — only node_modules and (.)venv skipped\nSkipped  6 generated files (-g)\nHelp     loc -h for more info and all flags\n") {
+		t.Errorf("expected notes about missing .gitignore and 6 skipped files:\n%s", got)
 	}
 
 	got = runLoc(t, "-g", "-d", dir)
@@ -426,7 +442,7 @@ func TestRunExcludeCountsOnlyFilesTheTUIWouldCount(t *testing.T) {
 	if got := runLoc(t, "-x", "evals", dir); !strings.Contains(got, "Skipped  1 excluded file (-x)") {
 		t.Errorf("only evals/a.go should count as excluded:\n%s", got)
 	}
-	files, err := collect(dir, false, nil)
+	files, _, err := collect(dir, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -490,5 +506,74 @@ func TestRunSortByComplexity(t *testing.T) {
 		if !regexp.MustCompile(`branchy\.go\s+Go\s+8\s+7\s+0\s+1\s+3\n`).MatchString(got) {
 			t.Errorf("run(%v) should show complexity 3 for branchy.go:\n%s", args, got)
 		}
+	}
+}
+
+func TestRunSkipsDependencyDirsByDefault(t *testing.T) {
+	depFiles := map[string]string{
+		"main.go":                       "package main\n",
+		"node_modules/pkg/index.js":     "console.log(1)\n",
+		"apps/web/node_modules/a/b.ts":  "export const x = 1\n",
+		".venv/lib/site.py":             "x = 1\n",
+		"services/api/.venv/lib/mod.py": "y = 2\n",
+		"venv/lib/helper.py":            "z = 3\n",
+	}
+
+	for _, inGit := range []bool{false, true} {
+		name := "plain dir"
+		if inGit {
+			name = "git repo without gitignore"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, depFiles)
+			if inGit {
+				git(t, dir, "init", "-q")
+			}
+
+			got := runLoc(t, dir)
+			if !regexp.MustCompile(`Total\s+100\.0%\s+1\s+1\s+1\s`).MatchString(got) {
+				t.Errorf("default run should count only main.go:\n%s", got)
+			}
+			wantIgnore := "Ignore   not a git repo — only hidden, node_modules and (.)venv skipped"
+			if inGit {
+				wantIgnore = "Ignore   .gitignore not found — only node_modules and (.)venv skipped"
+			}
+			if !strings.Contains(got, wantIgnore) {
+				t.Errorf("missing ignore note %q:\n%s", wantIgnore, got)
+			}
+
+			all := runLoc(t, "-a", dir)
+			if !regexp.MustCompile(`Total\s+100\.0%\s+6\s+6\s+6\s`).MatchString(all) {
+				t.Errorf("-a should count all 6 files including node_modules/.venv/venv:\n%s", all)
+			}
+			if !strings.Contains(all, "Ignore   off (-a, counting all files)") {
+				t.Errorf("missing -a ignore note:\n%s", all)
+			}
+		})
+	}
+}
+
+func TestRunSubdirFindsParentGitignore(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".gitignore":      "node_modules/\n",
+		"apps/api/app.go": "package api\n",
+	})
+	git(t, dir, "init", "-q")
+
+	got := runLoc(t, filepath.Join(dir, "apps", "api"))
+	if !strings.Contains(got, "Ignore   .gitignore found") {
+		t.Errorf("subdir inside repo with root .gitignore should report .gitignore found:\n%s", got)
+	}
+}
+
+func TestRunSingleFileOmitsIgnoreNote(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"main.go": "package main\n"})
+
+	got := runLoc(t, filepath.Join(dir, "main.go"))
+	if strings.Contains(got, "Ignore") || strings.Contains(got, ".gitignore") {
+		t.Errorf("single file target should not show ignore status:\n%s", got)
 	}
 }

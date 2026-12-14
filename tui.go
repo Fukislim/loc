@@ -37,6 +37,7 @@ type loadedMsg struct {
 	dir     string
 	cleanup func()
 	files   []fileCount
+	ignore  ignoreMode
 	err     error
 }
 
@@ -46,6 +47,7 @@ type tuiModel struct {
 	dir     string
 	cleanup func()
 	files   []fileCount
+	ignore  ignoreMode
 	loading bool
 	err     error
 	color   bool
@@ -102,8 +104,8 @@ func (m tuiModel) load() tea.Cmd {
 				return loadedMsg{cleanup: cleanup, err: err}
 			}
 		}
-		files, err := collect(dir, all, nil)
-		return loadedMsg{dir: dir, cleanup: cleanup, files: files, err: err}
+		files, mode, err := collect(dir, all, nil)
+		return loadedMsg{dir: dir, cleanup: cleanup, files: files, ignore: mode, err: err}
 	}
 }
 
@@ -121,6 +123,7 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 		m.files = msg.files
+		m.ignore = msg.ignore
 		m.recount()
 	case tea.KeyMsg:
 		return m.handleKey(msg)
@@ -130,6 +133,7 @@ func (m tuiModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *tuiModel) recount() {
 	m.summary = summarize(m.files, m.opts)
+	m.summary.ignore = m.ignore
 	m.refresh()
 }
 
