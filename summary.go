@@ -94,7 +94,7 @@ func summarize(files []fileCount, opts options) summary {
 			s.skippedData++
 			continue
 		}
-		if file.isTest() {
+		if file.test {
 			file.tests = file.code
 			s.tests.add(file.stats)
 		}

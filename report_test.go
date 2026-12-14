@@ -112,8 +112,8 @@ func TestReadableColors(t *testing.T) {
 }
 
 func TestEveryColorIsReadableOnDarkBackgrounds(t *testing.T) {
-	for language := range colors {
-		r, g, b := readable(rgb(language))
+	for language, hex := range colors {
+		r, g, b := readable(parseHex(hex))
 		if lightness := (0.2126*float64(r) + 0.7152*float64(g) + 0.0722*float64(b)) / 255; lightness < minLightness-0.01 {
 			t.Errorf("%s has lightness %.2f, want at least %.2f", language, lightness, minLightness)
 		}

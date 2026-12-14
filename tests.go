@@ -10,15 +10,6 @@ var testDirs = []string{"test", "tests", "__tests__", "spec", "specs", "testdata
 
 var testSuffixes = []string{"_test", "_spec", ".test", ".spec", "Test", "Tests", "Spec"}
 
-func isTestDir(dir string) bool {
-	for _, candidate := range testDirs {
-		if strings.EqualFold(dir, candidate) {
-			return true
-		}
-	}
-	return false
-}
-
 func isTestFile(path string) bool {
 	rest := filepath.ToSlash(path)
 	for {
@@ -26,7 +17,7 @@ func isTestFile(path string) bool {
 		if !ok {
 			break
 		}
-		if isTestDir(dir) {
+		if slices.Contains(testDirs, strings.ToLower(dir)) {
 			return true
 		}
 		rest = after

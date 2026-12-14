@@ -47,16 +47,6 @@ const (
 	workChunk   = 16
 )
 
-const (
-	testUnknown uint8 = iota
-	testFalse
-	testTrue
-)
-
-func countSource(data []byte, lang language) stats {
-	return countSourceWith(data, &lang, true)
-}
-
 func countSourceWith(data []byte, lang *language, needComplexity bool) stats {
 	s := stats{files: 1}
 	inBlock := false
@@ -124,22 +114,8 @@ type fileCount struct {
 	path      string
 	language  string
 	generated bool
-	testState uint8
+	test      bool
 	stats
-}
-
-func (f fileCount) isTest() bool {
-	if f.testState != testUnknown {
-		return f.testState == testTrue
-	}
-	return isTestFile(f.path)
-}
-
-func classifyTestState(path string) uint8 {
-	if isTestFile(path) {
-		return testTrue
-	}
-	return testFalse
 }
 
 func countFile(root, path string, exclude []string, regularKnown, needComplexity, needGenerated bool, scratch *[]byte) (fileCount, bool, error) {
@@ -163,7 +139,7 @@ func countFile(root, path string, exclude []string, regularKnown, needComplexity
 		sizeHint = info.Size()
 	}
 	if isExcluded(path, exclude) {
-		return fileCount{path: path, language: lang.name, testState: classifyTestState(path)}, true, nil
+		return fileCount{path: path, language: lang.name, test: isTestFile(path)}, true, nil
 	}
 	data, binary, err := readFileInto(full, sizeHint, *scratch)
 	if cap(data) <= maxReuseBuf {
@@ -187,7 +163,7 @@ func countFile(root, path string, exclude []string, regularKnown, needComplexity
 		path:      path,
 		language:  lang.name,
 		generated: generated,
-		testState: classifyTestState(path),
+		test:      isTestFile(path),
 		stats:     s,
 	}, true, nil
 }

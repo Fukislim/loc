@@ -88,7 +88,7 @@ func TestBranchMatcherMatchesReference(t *testing.T) {
 func TestComplexityCountsCodeLinesOnly(t *testing.T) {
 	lang, _ := detect("main.go")
 	source := "// if this, for that\n/* while\n case */\nif ok {\n\tfor {\n\t}\n}\n"
-	if got := countSource([]byte(source), lang).complexity; got != 2 {
+	if got := countSourceWith([]byte(source), &lang, true).complexity; got != 2 {
 		t.Errorf("complexity = %d, want 2 (comments must not count)", got)
 	}
 }

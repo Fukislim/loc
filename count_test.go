@@ -81,8 +81,8 @@ func TestCountSource(t *testing.T) {
 			if !ok {
 				t.Fatalf("detect(%q) found no language", tt.file)
 			}
-			if got := countSource([]byte(tt.source), lang); got != tt.want {
-				t.Errorf("countSource() = %+v, want %+v", got, tt.want)
+			if got := countSourceWith([]byte(tt.source), &lang, true); got != tt.want {
+				t.Errorf("countSourceWith() = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

@@ -103,14 +103,6 @@ func paintWarningBar(text string, width int) string {
 	return fmt.Sprintf("\x1b[48;2;185;45;45;38;2;255;255;255;1m%s\x1b[0m", padded)
 }
 
-func rgb(language string) (r, g, b float64) {
-	hex, ok := colors[language]
-	if !ok {
-		hex = fallbackColor
-	}
-	return parseHex(hex)
-}
-
 func parseHex(hex string) (r, g, b float64) {
 	value, _ := strconv.ParseUint(hex[1:], 16, 32)
 	return float64(value >> 16), float64(value >> 8 & 0xff), float64(value & 0xff)

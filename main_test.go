@@ -607,3 +607,32 @@ func TestRunRejectsDashPrefixedRemoteTarget(t *testing.T) {
 		t.Errorf("expected no clone progress on stderr, got %q", stderr.String())
 	}
 }
+
+func TestRunFromRepoSubfolderRespectsRootGitignoreAndAttributes(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".gitignore":         "ignored/\n",
+		".gitattributes":     "sub/gen.go linguist-generated\n",
+		"sub/main.go":        "package sub\n",
+		"sub/ignored/big.go": "package big\nvar x = 1\n",
+		"sub/gen.go":         "package sub\n",
+	})
+	git(t, dir, "init", "-q")
+	t.Chdir(filepath.Join(dir, "sub"))
+
+	got := runLoc(t)
+	if !regexp.MustCompile(`Total\s+100\.0%\s+1\s+1\s+1\s`).MatchString(got) {
+		t.Errorf("expected only main.go to be counted from repo subfolder:\n%s", got)
+	}
+	if !strings.Contains(got, "Ignore   .gitignore found") {
+		t.Errorf("expected .gitignore found from repo subfolder:\n%s", got)
+	}
+	if !strings.Contains(got, "Skipped  1 generated file (-g)") {
+		t.Errorf("expected root .gitattributes to skip sub/gen.go:\n%s", got)
+	}
+
+	single := runLoc(t, "gen.go")
+	if !strings.Contains(single, "Skipped  1 generated file (-g)") {
+		t.Errorf("expected single relative file in subfolder to respect root .gitattributes:\n%s", single)
+	}
+}

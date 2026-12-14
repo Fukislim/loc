@@ -11,7 +11,7 @@ import (
 )
 
 func file(path, language string, code, complexity int) fileCount {
-	return fileCount{path: path, language: language, stats: stats{files: 1, lines: code + 2, code: code, blanks: 2, complexity: complexity}}
+	return fileCount{path: path, language: language, test: isTestFile(path), stats: stats{files: 1, lines: code + 2, code: code, blanks: 2, complexity: complexity}}
 }
 
 var tuiFiles = []fileCount{

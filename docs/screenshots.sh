@@ -15,7 +15,11 @@ done
 
 shot() {
 	name=$1 columns=$2 rows=$3 mode=$4 command=$5 keys=$6
-	tmux new-session -d -s "$session" -x "$columns" -y "$rows" "$command; sleep 600"
+	run_cmd=$command
+	if [ "$mode" = cli ]; then
+		run_cmd="$command 2>/dev/null"
+	fi
+	tmux new-session -d -s "$session" -x "$columns" -y "$rows" "$run_cmd; sleep 600"
 	tries=0
 	until tmux capture-pane -t "$session" -p | grep -qE '^ *Total | tests *$'; do
 		tries=$((tries + 1))

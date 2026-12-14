@@ -90,7 +90,7 @@ Toggling `g`, `d` and `x` is instant because every counted file stays in memory;
 
 ```sh
 $ loc --json | jq -c '{main: .languages[0].name, share: .languages[0].share, tests: .tests.share}'
-{"main":"Go","share":98.3,"tests":36.2}
+{"main":"Go","share":98.2,"tests":37.1}
 
 $ loc junegunn/fzf -j --top=3 | jq -c '.largest_files[] | [.path, .code]'
 ["src/terminal.go",7827]
@@ -103,19 +103,19 @@ $ loc . --json --dirs --top=1
 {
   "target": ".",
   "languages": [
-    { "name": "Go", "share": 98.3, "files": 28, "lines": 4701, "code": 4294, "comments": 13, "blanks": 394, "complexity": 904, "test_code": 1583 },
-    { "name": "Shell", "share": 1, "files": 1, "lines": 47, "code": 42, "comments": 1, "blanks": 4, "complexity": 9, "test_code": 0 },
-    { "name": "Makefile", "share": 0.7, "files": 1, "lines": 44, "code": 32, "comments": 0, "blanks": 12, "complexity": 0, "test_code": 0 }
+    { "name": "Go", "share": 98.2, "files": 28, "lines": 4663, "code": 4261, "comments": 13, "blanks": 389, "complexity": 899, "test_code": 1609 },
+    { "name": "Shell", "share": 1.1, "files": 1, "lines": 51, "code": 46, "comments": 1, "blanks": 4, "complexity": 10, "test_code": 0 },
+    { "name": "Makefile", "share": 0.8, "files": 1, "lines": 47, "code": 34, "comments": 0, "blanks": 13, "complexity": 0, "test_code": 0 }
   ],
-  "total": { "files": 30, "lines": 4792, "code": 4368, "comments": 14, "blanks": 410, "complexity": 913 },
-  "tests": { "share": 36.2, "files": 12, "lines": 1730, "code": 1583, "comments": 5, "blanks": 142, "complexity": 311 },
+  "total": { "files": 30, "lines": 4761, "code": 4341, "comments": 14, "blanks": 406, "complexity": 909 },
+  "tests": { "share": 37.1, "files": 12, "lines": 1759, "code": 1609, "comments": 5, "blanks": 145, "complexity": 315 },
   "skipped": { "generated_files": 0, "data_files": 3, "excluded_files": 0 },
   "folders": [
-    { "path": "./", "share": 99, "files": 29, "lines": 4745, "code": 4326, "comments": 13, "blanks": 406, "complexity": 904, "test_code": 1583, "languages": [{ "name": "Go", "share": 99.3, "code": 4294 }, { "name": "Makefile", "share": 0.7, "code": 32 }] },
-    { "path": "docs/", "share": 1, "files": 1, "lines": 47, "code": 42, "comments": 1, "blanks": 4, "complexity": 9, "test_code": 0, "languages": [{ "name": "Shell", "share": 100, "code": 42 }] }
+    { "path": "./", "share": 98.9, "files": 29, "lines": 4710, "code": 4295, "comments": 13, "blanks": 402, "complexity": 899, "test_code": 1609, "languages": [{ "name": "Go", "share": 99.2, "code": 4261 }, { "name": "Makefile", "share": 0.8, "code": 34 }] },
+    { "path": "docs/", "share": 1.1, "files": 1, "lines": 51, "code": 46, "comments": 1, "blanks": 4, "complexity": 10, "test_code": 0, "languages": [{ "name": "Shell", "share": 100, "code": 46 }] }
   ],
   "largest_files": [
-    { "path": "main_test.go", "language": "Go", "lines": 609, "code": 543, "comments": 2, "blanks": 64, "complexity": 97 }
+    { "path": "main_test.go", "language": "Go", "lines": 638, "code": 569, "comments": 2, "blanks": 67, "complexity": 101 }
   ]
 }
 ```

@@ -36,10 +36,10 @@ type fileList struct {
 }
 
 var (
-	defaultIgnoredDirs      = []string{"node_modules", ".venv", "venv"}
-	defaultIgnoredDirBytes  = [][]byte{[]byte("node_modules"), []byte(".venv"), []byte("venv")}
-	gitignoreNameBytes      = []byte(".gitignore")
-	githubShorthand         = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
+	defaultIgnoredDirs     = []string{"node_modules", ".venv", "venv"}
+	defaultIgnoredDirBytes = [][]byte{[]byte("node_modules"), []byte(".venv"), []byte("venv")}
+	gitignoreNameBytes     = []byte(".gitignore")
+	githubShorthand        = regexp.MustCompile(`^[\w.-]+/[\w.-]+$`)
 )
 
 func remoteURL(target string) (url, branch string, ok bool) {
@@ -139,6 +139,9 @@ func hasGitDir(dir string) bool {
 
 func listFiles(target string, all bool) (fileList, error) {
 	var err error
+	if target, err = filepath.Abs(target); err != nil {
+		return fileList{}, err
+	}
 	if target, err = filepath.EvalSymlinks(target); err != nil {
 		return fileList{}, err
 	}
@@ -238,27 +241,6 @@ func ignoredByGit(root string) bool {
 	return exec.Command("git", "-C", root, "check-ignore", "-q", ".").Run() == nil
 }
 
-func detectBaseBytes(base []byte) bool {
-	if _, ok := byFilename[string(base)]; ok {
-		return true
-	}
-	dot := bytes.LastIndexByte(base, '.')
-	if dot < 0 {
-		return false
-	}
-	ext := base[dot:]
-	var lower [16]byte
-	if len(ext) <= len(lower) {
-		for i, c := range ext {
-			lower[i] = toLowerASCII(c)
-		}
-		_, ok := byExtension[string(lower[:len(ext)])]
-		return ok
-	}
-	_, ok := byExtension[strings.ToLower(string(ext))]
-	return ok
-}
-
 func gitFiles(root string) (files, gitignores []string, err error) {
 	args := []string{"-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"}
 	for _, dir := range defaultIgnoredDirs {
@@ -287,7 +269,7 @@ func gitFiles(root string) (files, gitignores []string, err error) {
 			gitignores = append(gitignores, filepath.FromSlash(string(entry)))
 			continue
 		}
-		if detectBaseBytes(base) {
+		if _, ok := detect(string(base)); ok {
 			files = append(files, filepath.FromSlash(string(entry)))
 		}
 	}
@@ -356,7 +338,7 @@ func walkFiles(root string, skip func(name string) bool) ([]string, error) {
 							subDirs = append(subDirs, rel+sep+name)
 						}
 					} else if entry.Type().IsRegular() {
-						if _, ok := detectName(name); ok {
+						if _, ok := detect(name); ok {
 							if rel == "" {
 								results[w] = append(results[w], name)
 							} else {

@@ -162,14 +162,6 @@ func detect(path string) (language, bool) {
 	return lang, ok
 }
 
-func detectName(name string) (language, bool) {
-	if lang, ok := byFilename[name]; ok {
-		return lang, true
-	}
-	lang, ok := byExtension[strings.ToLower(filepath.Ext(name))]
-	return lang, ok
-}
-
 func (lang *language) startsLineCommentBytes(line []byte) bool {
 	for _, marker := range lang.lineCommentBytes {
 		if bytes.HasPrefix(line, marker) {
