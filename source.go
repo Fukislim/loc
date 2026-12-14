@@ -153,9 +153,14 @@ func hasDefaultIgnoredDir(slashed string) bool {
 	}
 }
 
+func isExistingFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
+}
+
 func hasGitignore(root string, paths []string) bool {
 	for dir := root; ; {
-		if info, err := os.Stat(filepath.Join(dir, ".gitignore")); err == nil && !info.IsDir() {
+		if isExistingFile(filepath.Join(dir, ".gitignore")) {
 			return true
 		}
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
@@ -167,7 +172,9 @@ func hasGitignore(root string, paths []string) bool {
 		}
 		dir = parent
 	}
-	return slices.ContainsFunc(paths, func(p string) bool { return filepath.Base(p) == ".gitignore" })
+	return slices.ContainsFunc(paths, func(p string) bool {
+		return filepath.Base(p) == ".gitignore" && isExistingFile(filepath.Join(root, p))
+	})
 }
 
 func isGitDir(name string) bool {

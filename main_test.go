@@ -577,3 +577,22 @@ func TestRunSingleFileOmitsIgnoreNote(t *testing.T) {
 		t.Errorf("single file target should not show ignore status:\n%s", got)
 	}
 }
+
+func TestRunDeletedTrackedGitignoreReportsNotFound(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".gitignore": "dist/\n",
+		"main.go":    "package main\n",
+	})
+	git(t, dir, "init", "-q")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "init")
+	if err := os.Remove(filepath.Join(dir, ".gitignore")); err != nil {
+		t.Fatal(err)
+	}
+
+	got := runLoc(t, dir)
+	if !strings.Contains(got, "Ignore   .gitignore not found — only node_modules and (.)venv skipped") {
+		t.Errorf("deleting a tracked .gitignore from disk should report not found:\n%s", got)
+	}
+}
