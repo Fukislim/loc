@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 func TestCountSource(t *testing.T) {
 	tests := []struct {
@@ -123,5 +128,39 @@ func TestGroup(t *testing.T) {
 		if got := group(tt.n); got != tt.want {
 			t.Errorf("group(%d) = %q, want %q", tt.n, got, tt.want)
 		}
+	}
+}
+
+func TestReadFileIntoHandlesLargeAndBinaryFiles(t *testing.T) {
+	dir := t.TempDir()
+	largeText := bytes.Repeat([]byte("package main\n"), 8000)
+	largePath := filepath.Join(dir, "large.go")
+	if err := os.WriteFile(largePath, largeText, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	binData := append(bytes.Repeat([]byte("a"), 7999), 0)
+	binData = append(binData, bytes.Repeat([]byte("b"), 100000)...)
+	binPath := filepath.Join(dir, "bin.go")
+	if err := os.WriteFile(binPath, binData, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lateNull := append(bytes.Repeat([]byte("a"), 8000), 0)
+	latePath := filepath.Join(dir, "late.go")
+	if err := os.WriteFile(latePath, lateNull, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	scratch := make([]byte, 0, initReadBuf)
+	got, binary, err := readFileInto(largePath, int64(len(largeText)), scratch)
+	if err != nil || binary || !bytes.Equal(got, largeText) {
+		t.Fatalf("large text: err=%v binary=%v len=%d want=%d", err, binary, len(got), len(largeText))
+	}
+	_, binary, err = readFileInto(binPath, -1, got[:0])
+	if err != nil || !binary {
+		t.Fatalf("binary file: err=%v binary=%v, want binary=true", err, binary)
+	}
+	got, binary, err = readFileInto(latePath, -1, got[:0])
+	if err != nil || binary || !bytes.Equal(got, lateNull) {
+		t.Fatalf("null after 8000 bytes: err=%v binary=%v len=%d", err, binary, len(got))
 	}
 }

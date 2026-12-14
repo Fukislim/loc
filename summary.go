@@ -32,10 +32,54 @@ type summary struct {
 	ignore           ignoreMode
 }
 
+func compareLargest(a, b fileCount, key func(stats) int) int {
+	return cmp.Or(cmp.Compare(key(b.stats), key(a.stats)), cmp.Compare(b.code, a.code), strings.Compare(a.path, b.path))
+}
+
+func pushTop(heap *[]fileCount, file fileCount, limit int, key func(stats) int) {
+	h := *heap
+	if len(h) < limit {
+		h = append(h, file)
+		for i := len(h) - 1; i > 0; {
+			parent := (i - 1) / 2
+			if compareLargest(h[i], h[parent], key) <= 0 {
+				break
+			}
+			h[i], h[parent] = h[parent], h[i]
+			i = parent
+		}
+		*heap = h
+		return
+	}
+	if compareLargest(file, h[0], key) >= 0 {
+		return
+	}
+	h[0] = file
+	for i := 0; ; {
+		left, right := 2*i+1, 2*i+2
+		worst := i
+		if left < len(h) && compareLargest(h[left], h[worst], key) > 0 {
+			worst = left
+		}
+		if right < len(h) && compareLargest(h[right], h[worst], key) > 0 {
+			worst = right
+		}
+		if worst == i {
+			return
+		}
+		h[i], h[worst] = h[worst], h[i]
+		i = worst
+	}
+}
+
 func summarize(files []fileCount, opts options) summary {
 	s := summary{languages: map[string]stats{}}
 	if opts.dirs > 0 {
 		s.folders = map[string]folder{}
+	}
+	key := sortKeys[opts.sort]
+	if opts.top > 0 {
+		s.largest = make([]fileCount, 0, min(opts.top, len(files)))
 	}
 	for _, file := range files {
 		if isExcluded(file.path, opts.exclude) {
@@ -46,11 +90,11 @@ func summarize(files []fileCount, opts options) summary {
 			s.skippedGenerated++
 			continue
 		}
-		if !opts.data && slices.Contains(dataLanguages, file.language) {
+		if !opts.data && dataLanguageSet[file.language] {
 			s.skippedData++
 			continue
 		}
-		if isTestFile(file.path) {
+		if file.isTest() {
 			file.tests = file.code
 			s.tests.add(file.stats)
 		}
@@ -66,14 +110,14 @@ func summarize(files []fileCount, opts options) summary {
 			s.folders[name] = f
 		}
 		if opts.top > 0 {
-			s.largest = append(s.largest, file)
+			pushTop(&s.largest, file, opts.top, key)
 		}
 	}
-	key := sortKeys[opts.sort]
-	slices.SortFunc(s.largest, func(a, b fileCount) int {
-		return cmp.Or(cmp.Compare(key(b.stats), key(a.stats)), cmp.Compare(b.code, a.code), strings.Compare(a.path, b.path))
-	})
-	s.largest = s.largest[:min(opts.top, len(s.largest))]
+	if len(s.largest) > 1 {
+		slices.SortFunc(s.largest, func(a, b fileCount) int {
+			return compareLargest(a, b, key)
+		})
+	}
 	return s
 }
 
@@ -86,12 +130,22 @@ func (f *folder) addFile(file fileCount) {
 }
 
 func folderOf(path string, depth int) string {
-	parts := strings.Split(filepath.ToSlash(path), "/")
-	dirs := parts[:len(parts)-1]
-	if len(dirs) == 0 {
+	slashed := filepath.ToSlash(path)
+	slashes := 0
+	lastSlash := -1
+	for i := 0; i < len(slashed); i++ {
+		if slashed[i] == '/' {
+			lastSlash = i
+			slashes++
+			if slashes == depth {
+				return slashed[:i+1]
+			}
+		}
+	}
+	if lastSlash < 0 {
 		return "./"
 	}
-	return strings.Join(dirs[:min(depth, len(dirs))], "/") + "/"
+	return slashed[:lastSlash+1]
 }
 
 func byCode[V any](m map[string]V, code func(V) int) []string {

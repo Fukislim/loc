@@ -18,7 +18,7 @@ Usage:
   loc [options] [target]
 
 Target (default: the current folder):
-  ~/projects/app                    a folder, counted offline as it is on disk
+  ~/projects/app                  a folder, counted offline as it is on disk
   main.go                         a single file
   junegunn/fzf                    a GitHub repo, cloned to a temporary folder
   junegunn/fzf@0.40.0             a branch or tag of a repo (any URL works too)
@@ -73,10 +73,10 @@ Output:
 
 Examples:
   loc                       this folder
-  loc -a ~/projects/webapp     include node_modules, .venv and other ignored files
+  loc -a ~/projects/app     include node_modules, .venv and other ignored files
   loc --dirs=2 --top=5      which folders and files are biggest
   loc --sort=complexity     the 10 most branch-heavy files
-  loc -t ~/projects/app       browse a project interactively
+  loc -t ~/projects/app     browse a project interactively
   loc -x evals,'*.sql'      leave out the evals folder and SQL files
   loc junegunn/fzf -d       a GitHub repo, including Markdown and config files
   loc --json | jq '.languages[0].name'    the main language, for scripts
@@ -154,7 +154,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		cleanup()
 		os.Exit(130)
 	}()
-	files, mode, err := collect(dir, opts.all, opts.exclude)
+	files, mode, err := collectWith(dir, opts.all, opts.exclude, opts.top > 0 || opts.json, !opts.generated)
 	if err != nil {
 		return err
 	}
@@ -167,18 +167,27 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 func collect(dir string, all bool, exclude []string) ([]fileCount, ignoreMode, error) {
-	root, paths, mode, err := listFiles(dir, all)
+	return collectWith(dir, all, exclude, true, true)
+}
+
+func collectWith(dir string, all bool, exclude []string, needComplexity, needGenerated bool) ([]fileCount, ignoreMode, error) {
+	list, err := listFiles(dir, all)
 	if err != nil {
 		return nil, ignoreNone, err
 	}
-	marked := make(chan map[string]bool, 1)
-	go func() { marked <- linguistMarked(root, paths) }()
-	files, err := countFiles(root, paths, exclude)
+	var marked chan map[string]bool
+	if list.inGit && needGenerated {
+		marked = make(chan map[string]bool, 1)
+		go func() { marked <- linguistMarked(list.root, list.paths) }()
+	}
+	files, err := countFiles(list, exclude, needComplexity, needGenerated)
 	if err != nil {
 		return nil, ignoreNone, err
 	}
-	markLinguistGenerated(files, <-marked)
-	return files, mode, nil
+	if marked != nil {
+		markLinguistGenerated(files, <-marked)
+	}
+	return files, list.mode, nil
 }
 
 func markLinguistGenerated(files []fileCount, marked map[string]bool) {

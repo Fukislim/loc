@@ -2,8 +2,31 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
+
+func refCountBranches(line string, keywords []string) int {
+	n := 0
+	for _, keyword := range keywords {
+		if !wordBytes[keyword[len(keyword)-1]] {
+			n += strings.Count(line, keyword)
+			continue
+		}
+		for from := 0; ; {
+			at := strings.Index(line[from:], keyword)
+			if at < 0 {
+				break
+			}
+			start, end := from+at, from+at+len(keyword)
+			if (start == 0 || !wordBytes[line[start-1]]) && (end == len(line) || !wordBytes[line[end]]) {
+				n++
+			}
+			from = end
+		}
+	}
+	return n
+}
 
 func TestCountBranches(t *testing.T) {
 	tests := []struct {
@@ -28,10 +51,37 @@ func TestCountBranches(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			lang, _ := detect(tt.file)
-			if got := countBranches(tt.line, lang.branches); got != tt.want {
-				t.Errorf("countBranches(%q) = %d, want %d", tt.line, got, tt.want)
+			if got := lang.matcher.count([]byte(tt.line)); got != tt.want {
+				t.Errorf("matcher.count(%q) = %d, want %d", tt.line, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestBranchMatcherMatchesReference(t *testing.T) {
+	lines := []string{
+		"",
+		"if",
+		"if-and",
+		"-if",
+		"--and",
+		"($a -and $b) -or ($c -and -if)",
+		"a@if (@if) @else @for @each @while @@if",
+		"a&&&b ||| ==> =>=> &&||",
+		"if (x && y || z) { for (i = 0; i < n; i++) { switch (k) { case 1: catch(e) } } }",
+		"WHEN when WHEN_1 _when when2",
+		"if_else diff foreach when guard elsif unless until rescue and or elif except match cond loop repeat receive with",
+		"ifeq ifneq ifdef ifndef && ||",
+		"Some(x) => if a && b || c => d",
+	}
+	for _, lang := range languages {
+		for _, line := range lines {
+			got := lang.matcher.count([]byte(line))
+			want := refCountBranches(line, lang.branches)
+			if got != want {
+				t.Errorf("%s on %q: matcher.count = %d, ref = %d", lang.name, line, got, want)
+			}
+		}
 	}
 }
 

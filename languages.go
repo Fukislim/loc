@@ -1,18 +1,24 @@
 package main
 
 import (
+	"bytes"
 	"path/filepath"
 	"strings"
 )
 
 type language struct {
-	name         string
-	extensions   []string
-	filenames    []string
-	lineComments []string
-	blockStart   string
-	blockEnd     string
-	branches     []string
+	name             string
+	extensions       []string
+	filenames        []string
+	lineComments     []string
+	blockStart       string
+	blockEnd         string
+	branches         []string
+	lineCommentBytes [][]byte
+	blockStartBytes  []byte
+	blockEndBytes    []byte
+	matcher          *branchMatcher
+	prose            bool
 }
 
 func cStyle(name string, extensions ...string) language {
@@ -105,19 +111,43 @@ var languages = []language{
 	plain("JSON", ".json", ".jsonc"),
 }
 
-var dataLanguages = []string{"JSON", "Markdown", "TOML", "XML", "YAML"}
+var dataLanguageSet = map[string]bool{
+	"JSON":     true,
+	"Markdown": true,
+	"TOML":     true,
+	"XML":      true,
+	"YAML":     true,
+}
+
+var proseLanguageSet = map[string]bool{
+	"Markdown": true,
+	"TeX":      true,
+}
 
 var byExtension, byFilename = indexLanguages(languages)
 
-func indexLanguages(languages []language) (map[string]language, map[string]language) {
-	extensions := map[string]language{}
-	filenames := map[string]language{}
-	for _, lang := range languages {
+func indexLanguages(langs []language) (map[string]language, map[string]language) {
+	extensions := make(map[string]language, len(langs)*2)
+	filenames := make(map[string]language, 16)
+	for i := range langs {
+		lang := &langs[i]
+		if len(lang.lineComments) > 0 {
+			lang.lineCommentBytes = make([][]byte, len(lang.lineComments))
+			for j, marker := range lang.lineComments {
+				lang.lineCommentBytes[j] = []byte(marker)
+			}
+		}
+		if lang.blockStart != "" {
+			lang.blockStartBytes = []byte(lang.blockStart)
+			lang.blockEndBytes = []byte(lang.blockEnd)
+		}
+		lang.matcher = compileBranchMatcher(lang.branches)
+		lang.prose = proseLanguageSet[lang.name]
 		for _, ext := range lang.extensions {
-			extensions[ext] = lang
+			extensions[ext] = *lang
 		}
 		for _, name := range lang.filenames {
-			filenames[name] = lang
+			filenames[name] = *lang
 		}
 	}
 	return extensions, filenames
@@ -132,9 +162,17 @@ func detect(path string) (language, bool) {
 	return lang, ok
 }
 
-func (lang language) startsLineComment(line string) bool {
-	for _, marker := range lang.lineComments {
-		if strings.HasPrefix(line, marker) {
+func detectName(name string) (language, bool) {
+	if lang, ok := byFilename[name]; ok {
+		return lang, true
+	}
+	lang, ok := byExtension[strings.ToLower(filepath.Ext(name))]
+	return lang, ok
+}
+
+func (lang *language) startsLineCommentBytes(line []byte) bool {
+	for _, marker := range lang.lineCommentBytes {
+		if bytes.HasPrefix(line, marker) {
 			return true
 		}
 	}

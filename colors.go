@@ -72,9 +72,30 @@ var colors = map[string]string{
 
 const minLightness = 0.4
 
+var (
+	colorPrefixes  = buildColorPrefixes()
+	fallbackPrefix = colorPrefix(fallbackColor)
+)
+
+func buildColorPrefixes() map[string]string {
+	prefixes := make(map[string]string, len(colors))
+	for language, hex := range colors {
+		prefixes[language] = colorPrefix(hex)
+	}
+	return prefixes
+}
+
+func colorPrefix(hex string) string {
+	r, g, b := readable(parseHex(hex))
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm", r, g, b)
+}
+
 func paint(language, text string) string {
-	r, g, b := readable(rgb(language))
-	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", r, g, b, text)
+	prefix, ok := colorPrefixes[language]
+	if !ok {
+		prefix = fallbackPrefix
+	}
+	return prefix + text + "\x1b[39m"
 }
 
 func paintWarningBar(text string, width int) string {
@@ -87,6 +108,10 @@ func rgb(language string) (r, g, b float64) {
 	if !ok {
 		hex = fallbackColor
 	}
+	return parseHex(hex)
+}
+
+func parseHex(hex string) (r, g, b float64) {
 	value, _ := strconv.ParseUint(hex[1:], 16, 32)
 	return float64(value >> 16), float64(value >> 8 & 0xff), float64(value & 0xff)
 }

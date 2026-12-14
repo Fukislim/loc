@@ -163,10 +163,7 @@ func (m tuiModel) columns() []column {
 	files := number("Files", func(s stats) int { return s.files })
 	switch m.view {
 	case filesView:
-		language := column{header: "Language", width: len("Language"), value: func(r tuiRow) string { return r.language }, left: true}
-		for _, r := range m.rows {
-			language.width = max(language.width, len(r.language))
-		}
+		language := column{header: "Language", width: max(len("Language"), m.maxLangWidth), value: func(r tuiRow) string { return r.language }, left: true}
 		return append([]column{language, share}, counts...)
 	case foldersView:
 		mix := column{header: "Languages", width: miniBarWidth + len(" Python 100.0% +9"), value: m.mix, left: true}
@@ -206,8 +203,8 @@ func (m tuiModel) tableLines() []string {
 	}
 	nameHeader := map[tuiView]string{languagesView: "Language", foldersView: "Name", filesView: "File"}[m.view]
 	nameWidth := max(minNameWidth, m.width-fixed-4)
-	if longest := m.longestName(); longest < nameWidth {
-		nameWidth = max(len(nameHeader), longest)
+	if m.maxNameWidth < nameWidth {
+		nameWidth = max(len(nameHeader), m.maxNameWidth)
 	}
 
 	header := "   " + pad(nameHeader, nameWidth)
@@ -228,14 +225,6 @@ func (m tuiModel) tableLines() []string {
 		lines = append(lines, "")
 	}
 	return append(lines, rule)
-}
-
-func (m tuiModel) longestName() int {
-	longest := 0
-	for _, r := range m.rows {
-		longest = max(longest, len(r.name))
-	}
-	return longest
 }
 
 func (m tuiModel) rowLine(r tuiRow, columns []column, nameWidth int, selected bool) string {

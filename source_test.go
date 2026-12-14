@@ -18,6 +18,8 @@ func TestRemoteURL(t *testing.T) {
 		{"git@github.com:owner/repo.git", "git@github.com:owner/repo.git", "", true},
 		{"git@github.com:owner/repo.git@dev", "git@github.com:owner/repo.git", "dev", true},
 		{"gh:owner/repo.git", "gh:owner/repo.git", "", true},
+		{"--upload-pack=evil:repo.git", "", "", false},
+		{"-oProxyCommand=x:repo.git", "", "", false},
 		{"junegunn/fzf@", "", "", false},
 		{"missing", "", "", false},
 		{"a/b/c", "", "", false},

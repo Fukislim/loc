@@ -3,22 +3,21 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 type stats struct {
 	files, lines, code, comments, blanks, complexity int
-	tests                                            int // code lines in test files
+	tests                                            int
 }
 
-// nonTestCode is the code outside test files, so that the Code and Tests
-// columns together add up to all code.
 func (s stats) nonTestCode() int {
 	return s.code - s.tests
 }
@@ -41,46 +40,75 @@ const (
 	codeLine
 )
 
+const (
+	initReadBuf = 64 * 1024
+	maxReuseBuf = 1024 * 1024
+	binaryProbe = 8000
+	workChunk   = 16
+)
+
+const (
+	testUnknown uint8 = iota
+	testFalse
+	testTrue
+)
+
 func countSource(data []byte, lang language) stats {
+	return countSourceWith(data, &lang, true)
+}
+
+func countSourceWith(data []byte, lang *language, needComplexity bool) stats {
 	s := stats{files: 1}
 	inBlock := false
-	for line := range bytes.Lines(data) {
+	matcher := lang.matcher
+	if !needComplexity {
+		matcher = nil
+	}
+	for len(data) > 0 {
+		var line []byte
+		if nl := bytes.IndexByte(data, '\n'); nl >= 0 {
+			line, data = data[:nl], data[nl+1:]
+		} else {
+			line, data = data, nil
+		}
 		s.lines++
-		trimmed := strings.TrimSpace(string(line))
-		switch classify(trimmed, lang, &inBlock) {
+		trimmed := bytes.TrimSpace(line)
+		switch classifyBytes(trimmed, lang, &inBlock) {
 		case blankLine:
 			s.blanks++
 		case commentLine:
 			s.comments++
 		case codeLine:
 			s.code++
-			s.complexity += countBranches(trimmed, lang.branches)
+			if matcher != nil {
+				s.complexity += matcher.count(trimmed)
+			}
 		}
 	}
 	return s
 }
 
-func classify(line string, lang language, inBlock *bool) lineKind {
-	if line == "" {
+func classifyBytes(line []byte, lang *language, inBlock *bool) lineKind {
+	if len(line) == 0 {
 		return blankLine
 	}
 	for {
 		if *inBlock {
-			end := strings.Index(line, lang.blockEnd)
+			end := bytes.Index(line, lang.blockEndBytes)
 			if end < 0 {
 				return commentLine
 			}
 			*inBlock = false
-			line = strings.TrimSpace(line[end+len(lang.blockEnd):])
-			if line == "" {
+			line = bytes.TrimSpace(line[end+len(lang.blockEndBytes):])
+			if len(line) == 0 {
 				return commentLine
 			}
 		}
 		switch {
-		case lang.blockStart != "" && strings.HasPrefix(line, lang.blockStart):
+		case len(lang.blockStartBytes) > 0 && bytes.HasPrefix(line, lang.blockStartBytes):
 			*inBlock = true
-			line = line[len(lang.blockStart):]
-		case lang.startsLineComment(line):
+			line = line[len(lang.blockStartBytes):]
+		case lang.startsLineCommentBytes(line):
 			return commentLine
 		default:
 			return codeLine
@@ -89,73 +117,164 @@ func classify(line string, lang language, inBlock *bool) lineKind {
 }
 
 func isBinary(data []byte) bool {
-	return bytes.IndexByte(data[:min(len(data), 8000)], 0) >= 0
+	return bytes.IndexByte(data[:min(len(data), binaryProbe)], 0) >= 0
 }
 
 type fileCount struct {
 	path      string
 	language  string
 	generated bool
+	testState uint8
 	stats
 }
 
-func countFile(root, path string, exclude []string) (fileCount, bool, error) {
+func (f fileCount) isTest() bool {
+	if f.testState != testUnknown {
+		return f.testState == testTrue
+	}
+	return isTestFile(f.path)
+}
+
+func classifyTestState(path string) uint8 {
+	if isTestFile(path) {
+		return testTrue
+	}
+	return testFalse
+}
+
+func countFile(root, path string, exclude []string, regularKnown, needComplexity, needGenerated bool, scratch *[]byte) (fileCount, bool, error) {
 	lang, ok := detect(path)
 	if !ok {
 		return fileCount{}, false, nil
 	}
 	full := filepath.Join(root, path)
-	info, err := os.Lstat(full)
-	if unreadable(err) {
-		return fileCount{}, false, nil
-	}
-	if err != nil {
-		return fileCount{}, false, err
-	}
-	if !info.Mode().IsRegular() {
-		return fileCount{}, false, nil
+	sizeHint := int64(-1)
+	if !regularKnown {
+		info, err := os.Lstat(full)
+		if unreadable(err) {
+			return fileCount{}, false, nil
+		}
+		if err != nil {
+			return fileCount{}, false, err
+		}
+		if !info.Mode().IsRegular() {
+			return fileCount{}, false, nil
+		}
+		sizeHint = info.Size()
 	}
 	if isExcluded(path, exclude) {
-		return fileCount{path: path, language: lang.name}, true, nil
+		return fileCount{path: path, language: lang.name, testState: classifyTestState(path)}, true, nil
 	}
-	data, err := os.ReadFile(full)
+	data, binary, err := readFileInto(full, sizeHint, *scratch)
+	if cap(data) <= maxReuseBuf {
+		*scratch = data[:0]
+	}
 	if unreadable(err) {
 		return fileCount{}, false, nil
 	}
 	if err != nil {
 		return fileCount{}, false, err
 	}
-	if isBinary(data) {
+	if binary {
 		return fileCount{}, false, nil
 	}
-	s := countSource(data, lang)
+	s := countSourceWith(data, &lang, needComplexity)
+	generated := false
+	if needGenerated {
+		generated = isGeneratedPath(path) || looksMinified(lang, data, s.lines) || hasGeneratedHeader(data)
+	}
 	return fileCount{
 		path:      path,
 		language:  lang.name,
-		generated: isGeneratedPath(path) || hasGeneratedHeader(data) || looksMinified(lang, data, s.lines),
+		generated: generated,
+		testState: classifyTestState(path),
 		stats:     s,
 	}, true, nil
+}
+
+func readFileInto(path string, sizeHint int64, buf []byte) (data []byte, binary bool, err error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return buf[:0], false, err
+	}
+	defer f.Close()
+
+	if cap(buf) < initReadBuf {
+		buf = make([]byte, 0, initReadBuf)
+	}
+	if sizeHint > 0 && sizeHint <= maxReuseBuf && int(sizeHint)+1 > cap(buf) {
+		buf = make([]byte, 0, int(sizeHint)+1)
+	}
+
+	b := buf[:cap(buf)]
+	total := 0
+	checkedBinary := false
+	for {
+		if total == len(b) {
+			if sizeHint < 0 {
+				if info, serr := f.Stat(); serr == nil {
+					sizeHint = info.Size()
+				} else {
+					sizeHint = 0
+				}
+			}
+			nextCap := len(b) * 2
+			if sizeHint > int64(total) && int(sizeHint)+1 > nextCap {
+				nextCap = int(sizeHint) + 1
+			}
+			grown := make([]byte, nextCap)
+			copy(grown, b[:total])
+			b = grown
+		}
+		n, rerr := f.Read(b[total:])
+		total += n
+		if !checkedBinary && (total >= binaryProbe || rerr == io.EOF) {
+			if isBinary(b[:total]) {
+				return b[:total], true, nil
+			}
+			checkedBinary = true
+		}
+		if rerr == io.EOF {
+			return b[:total], false, nil
+		}
+		if rerr != nil {
+			return b[:0], false, rerr
+		}
+	}
 }
 
 func unreadable(err error) bool {
 	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission)
 }
 
-func countFiles(root string, paths, exclude []string) ([]fileCount, error) {
-	workers := runtime.NumCPU()
+func countFiles(list fileList, exclude []string, needComplexity, needGenerated bool) ([]fileCount, error) {
+	n := len(list.paths)
+	if n == 0 {
+		return nil, nil
+	}
+	workers := min(runtime.NumCPU(), max(1, (n+workChunk-1)/workChunk))
 	results := make([][]fileCount, workers)
 	errs := make([]error, workers)
+	var next atomic.Int64
 	var wg sync.WaitGroup
 	for w := range workers {
 		wg.Go(func() {
-			for i := w; i < len(paths); i += workers {
-				counted, ok, err := countFile(root, paths[i], exclude)
-				if err != nil {
-					errs[w] = err
+			scratch := make([]byte, 0, initReadBuf)
+			for {
+				start := int(next.Add(workChunk) - workChunk)
+				if start >= n {
 					return
 				}
-				if ok {
-					results[w] = append(results[w], counted)
+				end := min(start+workChunk, n)
+				for i := start; i < end; i++ {
+					counted, ok, err := countFile(list.root, list.paths[i], exclude, list.regularKnown, needComplexity, needGenerated, &scratch)
+					if err != nil {
+						errs[w] = err
+						return
+					}
+					if ok {
+						results[w] = append(results[w], counted)
+					}
 				}
 			}
 		})

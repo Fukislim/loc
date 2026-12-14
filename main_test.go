@@ -596,3 +596,14 @@ func TestRunDeletedTrackedGitignoreReportsNotFound(t *testing.T) {
 		t.Errorf("deleting a tracked .gitignore from disk should report not found:\n%s", got)
 	}
 }
+
+func TestRunRejectsDashPrefixedRemoteTarget(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	err := run([]string{"--", "--upload-pack=evil:repo.git"}, &stdout, &stderr)
+	if err == nil || !strings.Contains(err.Error(), "no such file or directory") {
+		t.Errorf("expected missing-path error without invoking git clone, got %v", err)
+	}
+	if stderr.Len() != 0 {
+		t.Errorf("expected no clone progress on stderr, got %q", stderr.String())
+	}
+}

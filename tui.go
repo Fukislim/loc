@@ -52,8 +52,10 @@ type tuiModel struct {
 	err     error
 	color   bool
 
-	summary summary
-	rows    []tuiRow
+	summary      summary
+	rows         []tuiRow
+	maxNameWidth int
+	maxLangWidth int
 
 	view     tuiView
 	sortKey  string
@@ -137,8 +139,17 @@ func (m *tuiModel) recount() {
 	m.refresh()
 }
 
+func (m *tuiModel) setRows(rows []tuiRow) {
+	m.rows = rows
+	m.maxNameWidth, m.maxLangWidth = 0, len("Language")
+	for _, r := range rows {
+		m.maxNameWidth = max(m.maxNameWidth, len(r.name))
+		m.maxLangWidth = max(m.maxLangWidth, len(r.language))
+	}
+}
+
 func (m *tuiModel) refresh() {
-	m.rows = m.buildRows()
+	m.setRows(m.buildRows())
 	m.clampCursor()
 }
 
@@ -268,7 +279,7 @@ func (m *tuiModel) back() {
 	case m.view == foldersView && m.folder != "":
 		left := path.Base(m.folder) + "/"
 		m.folder = strings.TrimPrefix(path.Dir(m.folder), ".")
-		m.rows = m.buildRows()
+		m.setRows(m.buildRows())
 		m.cursor[foldersView] = max(0, slices.IndexFunc(m.rows, func(r tuiRow) bool { return r.name == left }))
 		m.clampCursor()
 	case m.view == filesView:
@@ -298,6 +309,7 @@ func (m tuiModel) buildRows() []tuiRow {
 	var rows []tuiRow
 	switch m.view {
 	case languagesView:
+		rows = make([]tuiRow, 0, len(m.summary.languages))
 		for name, st := range m.summary.languages {
 			rows = append(rows, tuiRow{name: name, language: name, folder: folder{stats: st}})
 		}
@@ -306,8 +318,11 @@ func (m tuiModel) buildRows() []tuiRow {
 	case filesView:
 		filter := strings.ToLower(m.filter)
 		for _, f := range m.summary.files {
+			if m.language != "" && f.language != m.language {
+				continue
+			}
 			name := filepath.ToSlash(f.path)
-			if (m.language == "" || f.language == m.language) && strings.Contains(strings.ToLower(name), filter) {
+			if filter == "" || strings.Contains(strings.ToLower(name), filter) {
 				rows = append(rows, tuiRow{name: name, language: f.language, folder: folder{stats: f.stats}})
 			}
 		}
