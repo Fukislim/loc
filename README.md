@@ -19,7 +19,7 @@ Run it in any folder to count what is on disk right now: committed, uncommitted 
 
 ```sh
 loc                                  # the current folder
-loc ~/projects/app                     # another folder
+loc ~/projects/app                   # another folder
 loc main.go                          # a single file
 loc junegunn/fzf                     # a public GitHub repo
 loc junegunn/fzf@0.40.0              # a branch or tag, also for any git URL
@@ -53,15 +53,15 @@ Every file gets a complexity score: the number of branch points on its code line
 `--sort=complexity` orders `--top` by it, which surfaces refactoring candidates (`--sort` alone implies `--top`):
 
 ```
-$ loc ~/projects/app --sort=complexity --top=4
+$ loc junegunn/fzf --sort=complexity --top=4
 ...
-File                                  Language     Lines      Code  Comments    Blanks  Complexity
-──────────────────────────────────────────────────────────────────────────────────────────────────
-crates/app-tui/src/app.rs            Rust           890       852         0        38         196
-crates/app-core/src/agent.rs         Rust         1,065     1,014         0        51         163
-crates/app-core/src/policy.rs        Rust           831       791         0        40         158
-packs/app-pack-demo/src/tools.rs  Rust         1,227     1,159         0        68         143
-──────────────────────────────────────────────────────────────────────────────────────────────────
+File               Language     Lines      Code  Comments    Blanks  Complexity
+───────────────────────────────────────────────────────────────────────────────
+src/terminal.go    Go           9,087     7,827       691       569       2,030
+src/options.go     Go           4,036     3,764        68       204       1,208
+test/test_core.rb  Ruby         3,212     2,715       176       321         715
+src/tui/light.go   Go           2,053     1,711       194       148         487
+───────────────────────────────────────────────────────────────────────────────
 ```
 
 ### Interactive mode
@@ -89,32 +89,33 @@ Toggling `g`, `d` and `x` is instant because every counted file stays in memory;
 `-j` / `--json` prints the same data as JSON. Shares are percentages with one decimal; `folders` and `largest_files` appear only with `--dirs` and `--top`; `skipped` says what the defaults left out; `test_code` on languages and folders is their code in test files.
 
 ```sh
-$ loc ~/projects/mytool --json | jq -c '{main: .languages[0].name, share: .languages[0].share, tests: .tests.share}'
-{"main":"Go","share":84.5,"tests":44.2}
+$ loc --json | jq -c '{main: .languages[0].name, share: .languages[0].share, tests: .tests.share}'
+{"main":"Go","share":98.3,"tests":36.2}
 
 $ loc junegunn/fzf -j --top=3 | jq -c '.largest_files[] | [.path, .code]'
-["src/terminal.go",7641]
-["src/options.go",3727]
-["test/test_core.rb",2557]
+["src/terminal.go",7827]
+["src/options.go",3764]
+["test/test_core.rb",2715]
 ```
 
 ```
-$ loc ~/projects/mytool --json --dirs --top=1
+$ loc . --json --dirs --top=1
 {
-  "target": "/home/user/projects/mytool",
+  "target": ".",
   "languages": [
-    { "name": "Go", "share": 84.5, "files": 2, "lines": 235, "code": 212, "comments": 0, "blanks": 23, "complexity": 35, "test_code": 111 },
-    { "name": "Makefile", "share": 14.3, "files": 1, "lines": 47, "code": 36, "comments": 0, "blanks": 11, "complexity": 1, "test_code": 0 },
-    { "name": "Shell", "share": 1.2, "files": 1, "lines": 16, "code": 3, "comments": 12, "blanks": 1, "complexity": 1, "test_code": 0 }
+    { "name": "Go", "share": 98.3, "files": 28, "lines": 4701, "code": 4294, "comments": 13, "blanks": 394, "complexity": 904, "test_code": 1583 },
+    { "name": "Shell", "share": 1, "files": 1, "lines": 47, "code": 42, "comments": 1, "blanks": 4, "complexity": 9, "test_code": 0 },
+    { "name": "Makefile", "share": 0.7, "files": 1, "lines": 44, "code": 32, "comments": 0, "blanks": 12, "complexity": 0, "test_code": 0 }
   ],
-  "total": { "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35, "complexity": 37 },
-  "tests": { "share": 44.2, "files": 1, "lines": 121, "code": 111, "comments": 0, "blanks": 10, "complexity": 19 },
-  "skipped": { "generated_files": 0, "data_files": 1, "excluded_files": 0 },
+  "total": { "files": 30, "lines": 4792, "code": 4368, "comments": 14, "blanks": 410, "complexity": 913 },
+  "tests": { "share": 36.2, "files": 12, "lines": 1730, "code": 1583, "comments": 5, "blanks": 142, "complexity": 311 },
+  "skipped": { "generated_files": 0, "data_files": 3, "excluded_files": 0 },
   "folders": [
-    { "path": "./", "share": 100, "files": 4, "lines": 298, "code": 251, "comments": 12, "blanks": 35, "complexity": 37, "test_code": 111, "languages": [{ "name": "Go", "share": 84.5, "code": 212 }, { "name": "Makefile", "share": 14.3, "code": 36 }, { "name": "Shell", "share": 1.2, "code": 3 }] }
+    { "path": "./", "share": 99, "files": 29, "lines": 4745, "code": 4326, "comments": 13, "blanks": 406, "complexity": 904, "test_code": 1583, "languages": [{ "name": "Go", "share": 99.3, "code": 4294 }, { "name": "Makefile", "share": 0.7, "code": 32 }] },
+    { "path": "docs/", "share": 1, "files": 1, "lines": 47, "code": 42, "comments": 1, "blanks": 4, "complexity": 9, "test_code": 0, "languages": [{ "name": "Shell", "share": 100, "code": 42 }] }
   ],
   "largest_files": [
-    { "path": "main_test.go", "language": "Go", "lines": 121, "code": 111, "comments": 0, "blanks": 10, "complexity": 19 }
+    { "path": "main_test.go", "language": "Go", "lines": 609, "code": 543, "comments": 2, "blanks": 64, "complexity": 97 }
   ]
 }
 ```
@@ -152,10 +153,16 @@ A block comment only opens when it starts a line, so `"/api/*"` in a string neve
 Requires Go 1.26+ and `git`.
 
 ```sh
+go install github.com/Fukislim/loc@latest
+```
+
+Or build from a local checkout:
+
+```sh
 make install
 ```
 
-This puts `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that folder is on your `PATH`. Remove it again with `make uninstall`.
+Both put `loc` in `$(go env GOBIN)` (or `$(go env GOPATH)/bin`); make sure that folder is on your `PATH`. Remove it again with `make uninstall`.
 
 ## Options
 
